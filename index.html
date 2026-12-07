@@ -412,6 +412,7 @@
     color:var(--muted); position:relative;
   }
   .listing-card .thumb svg{width:32px; height:32px; opacity:.4;}
+  #destaques[hidden]{display:none;}
   .listing-card .thumb img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;}
   .listing-card .thumb .tag{z-index:1;}
   .listing-card .thumb .fav-btn{
@@ -627,7 +628,6 @@
     </a>
     <ul class="nav-links">
       <li><a href="#imoveis">Anúncios</a></li>
-      <li><a href="#imoveis" data-filtro-tipo="galpão">Galpões</a></li>
       <li><a href="#sobre">Sobre</a></li>
       <li><a href="#contato">Contato</a></li>
     </ul>
@@ -645,7 +645,6 @@
   </div>
   <nav class="mobile-drawer wrap" id="mobileDrawer">
     <a href="#imoveis">Anúncios</a>
-    <a href="#imoveis" data-filtro-tipo="galpão">Galpões para locação</a>
     <a href="#sobre">Sobre</a>
     <a href="#contato">Contato</a>
     <a class="btn btn-primary" href="#cadastro">Cadastrar imóvel</a>
@@ -827,6 +826,13 @@
   <!-- ANÚNCIOS -->
   <section class="listings" id="imoveis">
     <div class="wrap">
+      <div id="destaques" hidden style="margin-bottom:44px;">
+        <div class="section-head" style="margin-bottom:0;">
+          <span class="eyebrow">Destaques</span>
+          <h2>Imóveis em destaque</h2>
+        </div>
+        <div id="destaquesGrid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:22px; margin-top:28px;"></div>
+      </div>
       <div class="listings-head">
         <div class="section-head" style="margin-bottom:0;">
           <span class="eyebrow">Anúncios</span>
@@ -1186,8 +1192,9 @@
               <optgroup label="Industrial">
                 <option>Galpão</option><option>Prédio</option><option>Estacionamento</option>
               </optgroup>
-              <optgroup label="Terreno">
-                <option>Terreno residencial</option><option>Terreno comercial</option><option>Terreno logístico</option><option>Loteamento</option><option>Terreno vertical</option></optgroup><optgroup label="Chácaras, Sítios e Fazendas"><option>Chácara</option><option>Sítio</option><option>Fazenda</option>
+              <option>Terreno</option>
+              <optgroup label="Chácaras, Sítios e Fazendas">
+                <option>Chácara</option><option>Sítio</option><option>Fazenda</option>
               </optgroup>
             </select>
           </div>
@@ -1290,7 +1297,6 @@
       <h4>Navegação</h4>
       <ul>
         <li><a href="#imoveis">Anúncios</a></li>
-        <li><a href="#imoveis" data-filtro-tipo="galpão">Galpões para locação</a></li>
         <li><a href="#sobre">Sobre</a></li>
         <li><a href="#cadastro">Cadastrar imóvel</a></li>
       </ul>
@@ -2147,8 +2153,7 @@
     }
   }
 
-  const listingsGridEl = document.getElementById('listingsGrid');
-  if (listingsGridEl) {
+  ['listingsGrid', 'destaquesGrid'].map(id => document.getElementById(id)).filter(Boolean).forEach(listingsGridEl => {
     listingsGridEl.addEventListener('click', (e) => {
       const card = e.target.closest('.listing-card');
       if (!card) return;
@@ -2156,7 +2161,7 @@
       const listing = ALL_LISTINGS.find(l => String(l.id) === String(lid));
       if (listing) openListingModal(listing);
     });
-  }
+  });
   if (listingModalClose) listingModalClose.addEventListener('click', () => closeListingModal());
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && listingModalOverlay.classList.contains('open')) closeListingModal();
@@ -2461,7 +2466,20 @@
     }
     ajustarEstadoVazio();
     updateActiveSearch();
+    renderDestaques();
   };
+  // Faixa "Destaques": os 3 anúncios do painel mais recentes que têm foto. Só aparece na lista completa (sem filtro) e com anúncios suficientes.
+  function renderDestaques() {
+    const box = document.getElementById('destaques'), grid = document.getElementById('destaquesGrid');
+    if (!box || !grid) return;
+    const filtrando = countActiveFilters() > 0 || currentFilter !== 'todos' || !!String(currentSearch.codigo || '').trim();
+    const base = (CRM_LISTINGS || []).filter(l => !l.galpao && String(l.fotoUrl || '').trim());
+    const lista = base.slice().sort((a, b) => (Number(b.numero) || 0) - (Number(a.numero) || 0)).slice(0, 3);
+    if (filtrando || (CRM_LISTINGS || []).length < 6 || lista.length < 3) { box.hidden = true; grid.innerHTML = ''; return; }
+    const chave = lista.map(l => l.id).join('|') + '#' + FAVORITOS.join(',');
+    if (grid.dataset.chave !== chave) { grid.innerHTML = lista.map(cardHtml).join(''); grid.dataset.chave = chave; }
+    box.hidden = false;
+  }
   // Texto do "nada encontrado": diferente conforme a pessoa esteja filtrando, olhando os favoritos ou o site esteja mesmo sem anúncios.
   const VAZIO_PADRAO = {};
   function ajustarEstadoVazio() {
@@ -2522,19 +2540,21 @@
     });
   }
   // Coração do cartão: captura o clique antes de o cartão abrir o anúncio
-  const gridFav = document.getElementById('listingsGrid');
-  if (gridFav) {
+  ['listingsGrid', 'destaquesGrid'].map(id => document.getElementById(id)).filter(Boolean).forEach(gridFav => {
     gridFav.addEventListener('click', (e) => {
       const btn = e.target.closest('.fav-btn');
       if (!btn) return;
       e.stopPropagation();
       const marcado = alternarFavorito(btn.dataset.fav);
-      btn.setAttribute('aria-pressed', marcado ? 'true' : 'false');
-      btn.setAttribute('aria-label', marcado ? 'Remover dos favoritos' : 'Guardar nos favoritos');
+      document.querySelectorAll('.fav-btn').forEach(b => {   // o mesmo imóvel pode aparecer nos destaques e na lista
+        if (b.dataset.fav !== btn.dataset.fav) return;
+        b.setAttribute('aria-pressed', marcado ? 'true' : 'false');
+        b.setAttribute('aria-label', marcado ? 'Remover dos favoritos' : 'Guardar nos favoritos');
+      });
       if (currentFilter === 'favoritos') renderListings(true);   // desfavoritou olhando só favoritos: some da lista
       else updateActiveSearch();                                  // só atualiza o contador do botão Favoritos
     }, true);
-  }
+  });
   const activeSearchEdit = document.getElementById('activeSearchEdit');
   if (activeSearchEdit) {
     activeSearchEdit.addEventListener('click', () => {
