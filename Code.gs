@@ -38,7 +38,7 @@
  */
 
 const SHEET_NAME = 'leads';
-const HEADERS = ['id','numero','criadoEm','nome','telefone','cep','cidade','bairro','endereco','tipoImovel','finalidade','areaConstruida','areaTerreno','dormitorios','suites','banheiros','vagas','valor','condominio','comodidades','obs','status','publicarSite','fotoUrl','valorLocacao','iptu','descricao'];
+const HEADERS = ['id','numero','criadoEm','nome','telefone','cep','cidade','bairro','endereco','tipoImovel','finalidade','areaConstruida','areaTerreno','dormitorios','suites','banheiros','vagas','valor','condominio','comodidades','obs','status','publicarSite','fotoUrl','valorLocacao','iptu','descricao','destaque'];
 
 // Campos pessoais do proprietário que NUNCA devem sair pela rota pública (listPublic).
 // A URL deste backend fica visível no código-fonte do site (GitHub Pages não esconde isso),
@@ -74,6 +74,7 @@ function rowToObject(row) {
   HEADERS.forEach((h, i) => { obj[h] = row[i]; });
   obj.comodidades = obj.comodidades ? String(obj.comodidades).split(';').filter(Boolean) : [];
   obj.publicarSite = obj.publicarSite === true || obj.publicarSite === 'TRUE' || obj.publicarSite === 'true';
+  obj.destaque = obj.destaque === true || obj.destaque === 'TRUE' || obj.destaque === 'true';
   return obj;
 }
 
