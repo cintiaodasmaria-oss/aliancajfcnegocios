@@ -2468,14 +2468,18 @@
     updateActiveSearch();
     renderDestaques();
   };
-  // Faixa "Destaques": os 3 anúncios do painel mais recentes que têm foto. Só aparece na lista completa (sem filtro) e com anúncios suficientes.
+  // Faixa "Destaques": os imóveis marcados como destaque no painel (ou, sem marcação, os 3 mais recentes com foto). Só aparece na lista completa (sem filtro).
   function renderDestaques() {
     const box = document.getElementById('destaques'), grid = document.getElementById('destaquesGrid');
     if (!box || !grid) return;
     const filtrando = countActiveFilters() > 0 || currentFilter !== 'todos' || !!String(currentSearch.codigo || '').trim();
     const base = (CRM_LISTINGS || []).filter(l => !l.galpao && String(l.fotoUrl || '').trim());
-    const lista = base.slice().sort((a, b) => (Number(b.numero) || 0) - (Number(a.numero) || 0)).slice(0, 3);
-    if (filtrando || (CRM_LISTINGS || []).length < 6 || lista.length < 3) { box.hidden = true; grid.innerHTML = ''; return; }
+    const maisNovos = (a, b) => (Number(b.numero) || 0) - (Number(a.numero) || 0);
+    // Se a corretora marcou imóveis como destaque no painel, entram esses (até 6); senão, os 3 mais recentes com foto.
+    const marcados = base.filter(l => l.destaque === true || l.destaque === 'TRUE' || l.destaque === 'true').sort(maisNovos).slice(0, 6);
+    const lista = marcados.length ? marcados : base.slice().sort(maisNovos).slice(0, 3);
+    const pouco = !marcados.length && ((CRM_LISTINGS || []).length < 6 || lista.length < 3);
+    if (filtrando || pouco || !lista.length) { box.hidden = true; grid.innerHTML = ''; return; }
     const chave = lista.map(l => l.id).join('|') + '#' + FAVORITOS.join(',');
     if (grid.dataset.chave !== chave) { grid.innerHTML = lista.map(cardHtml).join(''); grid.dataset.chave = chave; }
     box.hidden = false;
