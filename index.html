@@ -358,15 +358,17 @@
     font:inherit; font-size:14px; font-weight:600; text-decoration:none; cursor:pointer;
   }
   .active-search .btn-alterar svg{width:16px; height:16px;}
+  .active-search #activeSearchFav[aria-pressed="true"]{background:var(--green-dark); color:#fff;}
+  .active-search #activeSearchFav[aria-pressed="true"] svg{fill:#fff;}
   .mobile-drawer a.btn, .mobile-drawer a.btn:hover{color:var(--white); justify-content:center;}
   .active-search[hidden]{display:none;}
   #listingModalDesc{white-space:pre-line;}
   .active-search strong{color:var(--green-darker); font-weight:600;}
-  .active-search #activeSearchClear{
+  .active-search #activeSearchClear, .active-search #activeSearchShare{
     border:0; background:none; padding:0; font:inherit; font-size:14px; font-weight:600; color:var(--green-dark);
     text-decoration:underline; text-underline-offset:3px; cursor:pointer;
   }
-  .active-search #activeSearchClear[hidden]{display:none;}
+  .active-search #activeSearchClear[hidden], .active-search #activeSearchShare[hidden]{display:none;}
 
   .listings-search-row{display:flex; align-items:end; gap:14px; flex-wrap:wrap;}
   .listings-search-field{display:flex; flex-direction:column; gap:6px; flex:1; min-width:150px;}
@@ -410,6 +412,16 @@
     color:var(--muted); position:relative;
   }
   .listing-card .thumb svg{width:32px; height:32px; opacity:.4;}
+  .listing-card .thumb img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;}
+  .listing-card .thumb .tag{z-index:1;}
+  .listing-card .thumb .fav-btn{
+    position:absolute; top:10px; right:10px; z-index:2; width:38px; height:38px; border-radius:50%; border:0; padding:0;
+    background:rgba(255,255,255,.94); color:var(--green-dark); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.2);
+  }
+  .listing-card .thumb .fav-btn svg{width:19px; height:19px; opacity:1; fill:none; stroke:currentColor; stroke-width:2;}
+  .listing-card .thumb .fav-btn[aria-pressed="true"] svg{fill:#C0392B; stroke:#C0392B;}
+  .listing-card .thumb .fav-btn:focus-visible{outline:3px solid var(--gold); outline-offset:2px;}
   .listing-card .thumb .tag{
     position:absolute; top:12px; left:12px; background:var(--green-dark); color:#fff; font-size:11.5px; font-weight:600;
     padding:5px 12px; border-radius:999px; text-transform:uppercase; letter-spacing:.04em;
@@ -702,14 +714,7 @@
               <option value="galpão">Galpão</option>
               <option value="prédio">Prédio</option><option value="estacionamento">Estacionamento</option>
             </optgroup>
-            <optgroup label="Terreno">
-              <option value="terreno">Todos</option>
-              <option value="terreno residencial">Residencial</option>
-              <option value="terreno comercial">Comercial</option>
-              <option value="terreno logístico">Logístico</option>
-              <option value="loteamento">Loteamento</option>
-              <option value="terreno vertical">Vertical</option>
-            </optgroup>
+            <option value="terreno">Terreno</option>
           </select>
         </div>
         <div class="search-field">
@@ -843,7 +848,12 @@
       <div class="active-search" id="activeSearch" hidden>
         <span id="activeSearchText"></span>
         <div class="active-search-actions">
+          <button type="button" id="activeSearchShare" hidden>Copiar link da busca</button>
           <button type="button" id="activeSearchClear" hidden>Limpar</button>
+          <button type="button" class="btn-alterar" id="activeSearchFav" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 5 6.7 5c1.9 0 3.5 1 5.3 3 1.8-2 3.4-3 5.3-3 3.1 0 5.3 2.9 4 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>
+            Favoritos<span id="favCount"></span>
+          </button>
           <button type="button" class="btn-alterar" id="activeSearchEdit">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             Alterar busca
@@ -885,14 +895,7 @@
                   <option value="galpão">Galpão</option>
                   <option value="prédio">Prédio</option><option value="estacionamento">Estacionamento</option>
                 </optgroup>
-                <optgroup label="Terreno">
-                  <option value="terreno">Todos</option>
-                  <option value="terreno residencial">Residencial</option>
-                  <option value="terreno comercial">Comercial</option>
-                  <option value="terreno logístico">Logístico</option>
-                  <option value="loteamento">Loteamento</option>
-                  <option value="terreno vertical">Vertical</option>
-                </optgroup>
+                <option value="terreno">Terreno</option>
               </select>
             </div>
             <div class="listings-search-field">
@@ -988,6 +991,14 @@
         </div>
       </div>
 
+      <div class="listings-sort" style="display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:24px; font-size:14px;">
+        <label for="listingsSort" style="color:var(--muted);">Ordenar por</label>
+        <select id="listingsSort" style="padding:8px 10px; border-radius:8px; border:1.5px solid var(--line); background:var(--white); font:inherit; font-size:14px;">
+          <option value="recentes">Mais recentes</option>
+          <option value="menor">Menor preço</option>
+          <option value="maior">Maior preço</option>
+        </select>
+      </div>
       <div class="listings-grid" id="listingsGrid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:22px; margin-top:32px;"></div>
       <div class="listings-loading" id="listingsLoading"><span class="spinner"></span>Carregando imóveis…</div>
       <div class="empty-state" id="listingsEmpty" style="display:none;">
@@ -996,7 +1007,8 @@
         </div>
         <h3>Novos anúncios em breve</h3>
         <p>No momento não há imóveis publicados nesta categoria. Cadastre o seu imóvel ou entre em contato para consultar oportunidades ainda não divulgadas.</p>
-        <a class="btn btn-primary" href="#cadastro">Cadastrar meu imóvel</a>
+        <button class="btn btn-ghost" type="button" id="emptyClearBtn" style="display:none;">Limpar filtros</button>
+        <a class="btn btn-primary" id="emptyCadastroBtn" href="#cadastro">Cadastrar meu imóvel</a>
       </div>
       <div class="empty-state" id="listingsLoadError" style="display:none;">
         <div class="icon-wrap">
@@ -1417,6 +1429,9 @@
     });
   }
 
+  // Busca vinda do link (ex.: ?tipo=terreno&cidade=campinas&ordem=menor). Lida logo no começo, antes de qualquer desenho da lista.
+  const PARAMS_INICIAIS = new URLSearchParams(location.search);
+  const CHIPS_NUM = ['quartos', 'suites', 'banheiros', 'vagas'];
   let ALL_LISTINGS = [];
   let currentFilter = 'todos';
   const LISTINGS_PAGE_SIZE = 12;
@@ -1438,6 +1453,50 @@
     if (!pv) return 'Consulte';
     const v = 'R$ ' + Number(pv).toLocaleString('pt-BR');
     return soLoc ? v + '/mês' : v;
+  }
+  // Preço que aparece no cartão (venda, ou aluguel quando o anúncio é só de locação). Usado no filtro de valor e na ordenação.
+  function precoDoAnuncio(l) {
+    if (l.galpao) return 0;
+    const fin = (l.finalidade || '').toLowerCase();
+    const soLoc = fin.includes('loca') && !fin.includes('venda');
+    return Number((soLoc && Number(l.valorLocacao) > 0) ? l.valorLocacao : l.valor) || 0;
+  }
+  function ordenarAnuncios(list) {
+    const modo = (document.getElementById('listingsSort') || {}).value || 'recentes';
+    const num = l => Number(l.numero) || 0;
+    const copia = list.slice();
+    if (modo === 'menor' || modo === 'maior') {
+      const dir = modo === 'menor' ? 1 : -1;
+      // aluguel (R$/mês) e venda não se comparam: vendas primeiro, depois aluguéis; "Consulte" sempre no fim
+      const soAluguel = l => { const f = (l.finalidade || '').toLowerCase(); return f.includes('loca') && !f.includes('venda'); };
+      return copia.sort((a, b) => {
+        const pa = precoDoAnuncio(a), pb = precoDoAnuncio(b);
+        if (!pa && !pb) return num(b) - num(a);
+        if (!pa) return 1;
+        if (!pb) return -1;
+        const ga = soAluguel(a) ? 1 : 0, gb = soAluguel(b) ? 1 : 0;
+        if (ga !== gb) return ga - gb;
+        return (pa - pb) * dir || num(b) - num(a);
+      });
+    }
+    // mais recentes primeiro; galpões (sem número de painel) continuam depois dos imóveis do painel
+    return copia.sort((a, b) => (!!a.galpao - !!b.galpao) || (num(b) - num(a)));
+  }
+  // Favoritos: guardados só neste aparelho (localStorage); nada é enviado a lugar nenhum.
+  const FAV_KEY = 'jfc_favoritos_v1';
+  function lerFavoritos() { try { const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+  let FAVORITOS = lerFavoritos();
+  function ehFavorito(id) { return FAVORITOS.includes(String(id)); }
+  function alternarFavorito(id) {
+    id = String(id);
+    FAVORITOS = ehFavorito(id) ? FAVORITOS.filter(x => x !== id) : FAVORITOS.concat(id);
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(FAVORITOS)); } catch (e) { /* sem espaço ou bloqueado: vale só nesta visita */ }
+    return ehFavorito(id);
+  }
+  // Foto do Google Drive -> versão reduzida (largura 640). Qualquer outra foto continua como está.
+  function fotoMiniatura(url) {
+    const m = /drive\.google\.com\/(?:uc\?[^#]*?\bid=|file\/d\/)([\w-]+)/.exec(String(url || ''));
+    return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w640' : url;
   }
   function firstPhoto(l) { return ((l.fotoUrl || '').split(';').map(s => s.trim()).filter(Boolean)[0] || '').split('#amb=')[0] || semFotoImagem(l); }
   function slugify(str) {
@@ -1516,6 +1575,7 @@
   }
   function matchesFilter(l, f) {
     if (f === 'todos') return true;
+    if (f === 'favoritos') return ehFavorito(l.id);
     const cat = categoriaDoTipo(l.tipoImovel);
     const fin = (l.finalidade || '').toLowerCase();
     if (f === 'comercial') return cat === 'comercial' || cat === 'industrial';
@@ -1527,17 +1587,17 @@
     return String(str || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   }
   function matchesSearch(l) {
-    const cidade = (l.cidade || '').toLowerCase();
-    const bairro = (l.bairro || '').toLowerCase();
+    const cidade = normalizeStr(l.cidade);
+    const bairro = normalizeStr(l.bairro);
     if (currentSearch.tipo) {
       const tipoFiltro = currentSearch.tipo.toLowerCase();
       const tipoExato = (l.tipoImovel || '').toLowerCase().trim();
       if (categoriaDoTipo(l.tipoImovel) !== tipoFiltro && tipoExato !== tipoFiltro) return false;
     }
-    if (currentSearch.cidade && !cidade.includes(currentSearch.cidade.toLowerCase())) return false;
-    if (currentSearch.bairro && !bairro.includes(currentSearch.bairro.toLowerCase())) return false;
+    if (currentSearch.cidade && !cidade.includes(normalizeStr(currentSearch.cidade))) return false;
+    if (currentSearch.bairro && !bairro.includes(normalizeStr(currentSearch.bairro))) return false;
 
-    const valor = Number(l.valor) || 0;
+    const valor = precoDoAnuncio(l);
     if (currentSearch.valorMin != null && valor > 0 && valor < currentSearch.valorMin) return false;
     if (currentSearch.valorMax != null && valor > 0 && valor > currentSearch.valorMax) return false;
 
@@ -1564,10 +1624,16 @@
 
   function cardHtml(l) {
     const photo = firstPhoto(l);
-    const thumbStyle = photo ? `style="background-image:url('${photo}')"` : '';
     const localidade = [l.bairro, l.cidade].filter(Boolean).join(', ');
+    const altFoto = [l.tipoImovel || 'Imóvel', localidade].filter(Boolean).join(' em ');
+    // Miniatura leve (e carregada só quando o cartão chega perto da tela); se falhar, usa a foto original.
+    const imgFoto = photo
+      ? `<img src="${escapeHtml(fotoMiniatura(photo))}" data-full="${escapeHtml(photo)}" alt="${escapeHtml(altFoto)}" loading="lazy" decoding="async" onerror="if(this.dataset.full&&this.src!==this.dataset.full){this.src=this.dataset.full}else{this.style.display='none'}">`
+      : '';
     return `<div class="listing-card" data-lid="${escapeHtml(l.id || '')}">
-      <div class="thumb" ${thumbStyle}>
+      <div class="thumb">
+        ${imgFoto}
+        <button type="button" class="fav-btn" data-fav="${escapeHtml(l.id || '')}" aria-pressed="${ehFavorito(l.id) ? 'true' : 'false'}" aria-label="${ehFavorito(l.id) ? 'Remover dos favoritos' : 'Guardar nos favoritos'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 5 6.7 5c1.9 0 3.5 1 5.3 3 1.8-2 3.4-3 5.3-3 3.1 0 5.3 2.9 4 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button>
         <span class="tag">${escapeHtml(l.finalidade || '')}</span>
         ${photo ? '' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9.5 12 3l9 6.5V21a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"/></svg>'}
       </div>
@@ -1618,9 +1684,9 @@
     const moreBtn = document.getElementById('btn-ver-mais-imoveis');
     if (loadError) loadError.style.display = 'none';
     const cod = String(currentSearch.codigo || '').replace(/\D/g, '');
-    const list = cod
+    const list = ordenarAnuncios(cod
       ? ALL_LISTINGS.filter(l => String(l.numero || '').replace(/\D/g, '') === cod)
-      : ALL_LISTINGS.filter(l => matchesFilter(l, currentFilter) && matchesSearch(l));
+      : ALL_LISTINGS.filter(l => matchesFilter(l, currentFilter) && matchesSearch(l)));
     if (!preserveCount) listingsVisibleCount = LISTINGS_PAGE_SIZE;
     const resultsText = `<strong>${list.length}</strong> imóvel${list.length === 1 ? '' : 'is'} encontrado${list.length === 1 ? '' : 's'}`;
     ['advResultsCount', 'l-advResultsCount'].forEach(id => {
@@ -1628,6 +1694,7 @@
       if (countEl) countEl.innerHTML = resultsText;
     });
     updateFiltersCountBadge();
+    buscaParaUrl();
     if (!list.length) {
       grid.innerHTML = '';
       empty.style.display = '';
@@ -1859,6 +1926,73 @@
   }).catch(() => {});
   // espera o resto do script terminar de carregar antes de desenhar a lista guardada
   if (anunciosGuardados) setTimeout(montarListaAnuncios, 0);
+
+  // =============== BUSCA NO LINK (compartilhável) ===============
+  // Cada filtro vira um parâmetro do endereço; quem abrir o link vê a mesma busca.
+  function buscaParaUrl() {
+    if (/^\/imovel\//.test(location.pathname)) return;      // link direto de um anúncio: não mexe
+    const s = currentSearch, q = new URLSearchParams();
+    if (currentFilter !== 'todos' && currentFilter !== 'favoritos') q.set('finalidade', currentFilter);
+    if (s.tipo) q.set('tipo', s.tipo);
+    if (s.cidade) q.set('cidade', s.cidade);
+    if (s.bairro) q.set('bairro', s.bairro);
+    if (s.codigo) q.set('codigo', s.codigo);
+    if (s.valorMin != null) q.set('valor_min', s.valorMin);
+    if (s.valorMax != null) q.set('valor_max', s.valorMax);
+    if (s.areaMin != null) q.set('area_min', s.areaMin);
+    if (s.areaMax != null) q.set('area_max', s.areaMax);
+    CHIPS_NUM.forEach(k => { if (s[k] > 0) q.set(k, s[k]); });
+    if (s.comodidades.length) q.set('comodidades', s.comodidades.join(','));
+    const ord = (document.getElementById('listingsSort') || {}).value;
+    if (ord && ord !== 'recentes') q.set('ordem', ord);
+    const qs = q.toString();
+    try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) {}
+  }
+  function buscaDaUrl() {
+    const p = PARAMS_INICIAIS;
+    if (!Array.from(p.keys()).length) return;
+    const s = currentSearch;
+    const num = k => { const v = p.get(k); return v !== null && v !== '' && isFinite(Number(v)) ? Number(v) : null; };
+    const setVal = (ids, v) => ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = v == null ? '' : v; });
+    const fin = p.get('finalidade');
+    if (['venda', 'locacao', 'comercial'].includes(fin)) {
+      currentFilter = fin;
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', (c.dataset.filter || 'todos') === fin));
+    }
+    s.tipo = p.get('tipo') || '';        setVal(['s-tipo', 'l-s-tipo'], s.tipo);
+    s.cidade = p.get('cidade') || '';    setVal(['s-cidade', 'l-s-cidade'], s.cidade);
+    s.bairro = p.get('bairro') || '';    setVal(['s-bairro', 'l-s-bairro'], s.bairro);
+    s.codigo = p.get('codigo') || '';    setVal(['s-codigo', 'l-s-codigo'], s.codigo);
+    s.valorMin = num('valor_min');       setVal(['af-valor-min', 'l-af-valor-min'], s.valorMin);
+    s.valorMax = num('valor_max');       setVal(['af-valor-max', 'l-af-valor-max'], s.valorMax);
+    s.areaMin = num('area_min');         setVal(['af-area-min', 'l-af-area-min'], s.areaMin);
+    s.areaMax = num('area_max');         setVal(['af-area-max', 'l-af-area-max'], s.areaMax);
+    CHIPS_NUM.forEach(k => {
+      const n = num(k) || 0;
+      ['af-', 'l-af-'].forEach(pre => {
+        const grupo = document.getElementById(pre + k);
+        if (!grupo) return;
+        const alvo = grupo.querySelector('.mini-chip[data-value="' + n + '"]');
+        if (n > 0 && !alvo) return;
+        grupo.querySelectorAll('.mini-chip').forEach(c => c.classList.toggle('active', c === alvo));
+      });
+      const existe = n === 0 || document.querySelector('#af-' + k + ' .mini-chip[data-value="' + n + '"]');
+      s[k] = existe ? n : 0;
+    });
+    const com = (p.get('comodidades') || '').split(',').map(x => x.trim()).filter(Boolean);
+    s.comodidades = com;
+    ['af-comodidades', 'l-af-comodidades'].forEach(id => {
+      const box = document.getElementById(id);
+      if (box) box.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = com.includes(cb.value); });
+    });
+    const ord = p.get('ordem');
+    const sel = document.getElementById('listingsSort');
+    if (sel && ['menor', 'maior'].includes(ord)) sel.value = ord;
+    updateFiltersCountBadge();
+    // link com busca: leva a pessoa direto para a lista (a menos que o link já aponte para um anúncio ou outra parte da página)
+    if (!location.hash) setTimeout(() => { const sec = document.getElementById('imoveis'); if (sec) sec.scrollIntoView(); }, 400);
+  }
+  buscaDaUrl();
   loadListings();
   const listingsRetryBtn = document.getElementById('listingsRetryBtn');
   if (listingsRetryBtn) {
@@ -2076,6 +2210,8 @@
     });
   }
 
+  const listingsSortSel = document.getElementById('listingsSort');
+  if (listingsSortSel) listingsSortSel.addEventListener('change', () => renderListings());
   const filterChips = document.querySelectorAll('.filter-chip');
   filterChips.forEach(chip => {
     chip.addEventListener('click', () => {
@@ -2273,7 +2409,7 @@
   }
 
   // =============== RESUMO DA BUSCA ATIVA (seção Anúncios) ===============
-  const FINALIDADE_LABEL = { venda: 'Venda', locacao: 'Locação', comercial: 'Comercial' };
+  const FINALIDADE_LABEL = { venda: 'Venda', locacao: 'Locação', comercial: 'Comercial', favoritos: 'Favoritos' };
   function tipoLabel(v) {
     if (!v) return '';
     const opt = Array.from(document.querySelectorAll('#l-s-tipo option')).find(o => o.value === v);
@@ -2298,6 +2434,14 @@
     box.hidden = !ALL_LISTINGS.length;
     const limpar = document.getElementById('activeSearchClear');
     if (limpar) limpar.hidden = partes.length === 0;
+    const favBtn = document.getElementById('activeSearchFav');
+    if (favBtn) {
+      favBtn.setAttribute('aria-pressed', currentFilter === 'favoritos' ? 'true' : 'false');
+      const fc = document.getElementById('favCount');
+      if (fc) fc.textContent = FAVORITOS.length ? ' (' + FAVORITOS.length + ')' : '';
+    }
+    const compartilhar = document.getElementById('activeSearchShare');
+    if (compartilhar) compartilhar.hidden = !location.search;
     txt.innerHTML = partes.length
       ? partes.map(p => '<strong>' + String(p).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</strong>').join(' · ') + ' — ' + qtd
       : 'Mostrando todos os ' + qtd;
@@ -2315,8 +2459,32 @@
     } else if (loading) {
       loading.style.display = 'none';
     }
+    ajustarEstadoVazio();
     updateActiveSearch();
   };
+  // Texto do "nada encontrado": diferente conforme a pessoa esteja filtrando, olhando os favoritos ou o site esteja mesmo sem anúncios.
+  const VAZIO_PADRAO = {};
+  function ajustarEstadoVazio() {
+    const empty = document.getElementById('listingsEmpty');
+    if (!empty) return;
+    const h3 = empty.querySelector('h3'), p = empty.querySelector('p');
+    const limpar = document.getElementById('emptyClearBtn'), cad = document.getElementById('emptyCadastroBtn');
+    if (!h3 || !p) return;
+    if (!VAZIO_PADRAO.h3) { VAZIO_PADRAO.h3 = h3.textContent; VAZIO_PADRAO.p = p.textContent; }
+    const filtrando = countActiveFilters() > 0 || currentFilter !== 'todos' || !!String(currentSearch.codigo || '').trim();
+    if (currentFilter === 'favoritos' && !FAVORITOS.length) {
+      h3.textContent = 'Você ainda não guardou nenhum favorito';
+      p.textContent = 'Toque no coração de um imóvel para guardá-lo aqui e voltar a ele depois. Os favoritos ficam salvos neste aparelho.';
+      if (limpar) limpar.style.display = ''; if (cad) cad.style.display = 'none';
+    } else if (filtrando && ALL_LISTINGS.length) {
+      h3.textContent = 'Nenhum imóvel com esses filtros';
+      p.textContent = 'Tente ampliar a busca ou limpar os filtros. Se não achar o que procura, fale com a corretora: ela conhece oportunidades que ainda não foram divulgadas.';
+      if (limpar) limpar.style.display = ''; if (cad) cad.style.display = 'none';
+    } else {
+      h3.textContent = VAZIO_PADRAO.h3; p.textContent = VAZIO_PADRAO.p;
+      if (limpar) limpar.style.display = 'none'; if (cad) cad.style.display = '';
+    }
+  }
   const activeSearchClear = document.getElementById('activeSearchClear');
   if (activeSearchClear) {
     activeSearchClear.addEventListener('click', () => {
@@ -2326,6 +2494,46 @@
       if (fin) fin.value = 'todos';
       if (btnClearFilters) btnClearFilters.click(); else renderListings();
     });
+  }
+  const activeSearchFav = document.getElementById('activeSearchFav');
+  if (activeSearchFav) {
+    activeSearchFav.addEventListener('click', () => {
+      currentFilter = currentFilter === 'favoritos' ? 'todos' : 'favoritos';
+      filterChips.forEach(c => c.classList.toggle('active', (c.dataset.filter || 'todos') === currentFilter));
+      renderListings();
+    });
+  }
+  const activeSearchShare = document.getElementById('activeSearchShare');
+  if (activeSearchShare) {
+    activeSearchShare.addEventListener('click', () => {
+      const feito = () => { activeSearchShare.textContent = 'Link copiado!'; setTimeout(() => { activeSearchShare.textContent = 'Copiar link da busca'; }, 2200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(feito, () => fallbackCopyText(location.href, feito));
+      else fallbackCopyText(location.href, feito);
+    });
+  }
+  const emptyClearBtn = document.getElementById('emptyClearBtn');
+  if (emptyClearBtn) {
+    emptyClearBtn.addEventListener('click', () => {
+      if (currentFilter === 'favoritos') {   // sem favoritos: volta para a lista completa
+        currentFilter = 'todos';
+        filterChips.forEach(c => c.classList.toggle('active', (c.dataset.filter || 'todos') === 'todos'));
+        renderListings();
+      } else if (activeSearchClear) activeSearchClear.click(); else renderListings();
+    });
+  }
+  // Coração do cartão: captura o clique antes de o cartão abrir o anúncio
+  const gridFav = document.getElementById('listingsGrid');
+  if (gridFav) {
+    gridFav.addEventListener('click', (e) => {
+      const btn = e.target.closest('.fav-btn');
+      if (!btn) return;
+      e.stopPropagation();
+      const marcado = alternarFavorito(btn.dataset.fav);
+      btn.setAttribute('aria-pressed', marcado ? 'true' : 'false');
+      btn.setAttribute('aria-label', marcado ? 'Remover dos favoritos' : 'Guardar nos favoritos');
+      if (currentFilter === 'favoritos') renderListings(true);   // desfavoritou olhando só favoritos: some da lista
+      else updateActiveSearch();                                  // só atualiza o contador do botão Favoritos
+    }, true);
   }
   const activeSearchEdit = document.getElementById('activeSearchEdit');
   if (activeSearchEdit) {
