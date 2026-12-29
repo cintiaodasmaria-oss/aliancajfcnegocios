@@ -273,7 +273,7 @@ def main():
         urls.append(f"{SITE}/imovel/{caminho(l)}/")
     urls_g = gerar_galpoes()
     hoje = datetime.date.today().isoformat()
-    fixas = [(SITE + "/", "daily", "1.0"), (SITE + "/galpoes.html", "weekly", "0.9")]
+    fixas = [(SITE + "/", "daily", "1.0"), (SITE + "/galpoes.html", "weekly", "0.9"), (SITE + "/loteamentos/", "monthly", "0.8")]
     linhas = [f"  <url><loc>{u}</loc><lastmod>{hoje}</lastmod><changefreq>{c}</changefreq><priority>{pr}</priority></url>" for u, c, pr in fixas]
     linhas += [f"  <url><loc>{escape(u)}</loc><lastmod>{hoje}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>" for u in urls_g]
     linhas += [f"  <url><loc>{escape(u)}</loc><lastmod>{hoje}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>" for u in urls]
