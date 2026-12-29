@@ -218,26 +218,26 @@ def gerar_galpoes():
     links_c, links_r = [], []
     for (cid, uf), lst in sorted(por_cidade.items()):
         slug = slugify(f"{cid} {uf}"); url = f"{SITE}/galpoes/{slug}/"
-        h1 = f"Galpões logísticos para locação em {cid}/{uf}"
+        h1 = f"Galpão para alugar em {cid}/{uf}"
         tot = sum(int(x.get("abl") or 0) for x in lst)
-        meta = f"{len(lst)} galpão(ões) logístico(s) para alugar em {cid}/{uf}, com {tot:,} m² disponíveis. Ficha técnica, docas, pé-direito e custo total por m².".replace(",", ".")
-        corpo = f"<p>Galpões logísticos e industriais disponíveis para locação em {escape(cid)}/{escape(uf)}, com ficha técnica e custo total por m² já calculado (aluguel + condomínio + IPTU).</p>" + tabela(lst)
+        meta = f"Galpão para alugar em {cid}/{uf}: {len(lst)} opção(ões) de galpão logístico e industrial para locação, com {tot:,} m² disponíveis. Ficha técnica, docas, pé-direito e custo total por m².".replace(",", ".")
+        corpo = f"<p>Galpão para alugar em {escape(cid)}/{escape(uf)}: galpões logísticos e industriais disponíveis para locação, com ficha técnica e custo total por m² já calculado (aluguel + condomínio + IPTU).</p>" + tabela(lst)
         ld = {"@context": "https://schema.org", "@type": "ItemList", "name": h1, "url": url,
               "numberOfItems": len(lst), "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": f'Galpão {x.get("ref","")} — {cid}/{uf}'} for i, x in enumerate(lst)]}
-        escrever(slug, cab(f"{h1} | Aliança JFC Negócios", meta, url, h1, corpo, ld))
+        escrever(slug, cab(f"{h1} — galpão logístico e industrial | Aliança JFC", meta, url, h1, corpo, ld))
         urls.append(url); links_c.append((f"{cid}/{uf}", f"/galpoes/{slug}/", len(lst)))
     for reg, lst in sorted(por_regiao.items()):
         slug = "regiao-" + slugify(reg); url = f"{SITE}/galpoes/{slug}/"
-        h1 = f"Galpões logísticos para locação — {reg}"
-        meta = f"{len(lst)} galpões logísticos para alugar em {reg}. Ficha técnica, docas, pé-direito e custo total por m²."
-        corpo = f"<p>Galpões logísticos e industriais para locação na região {escape(reg)}.</p>" + tabela(lst)
-        escrever(slug, cab(f"{h1} | Aliança JFC Negócios", meta, url, h1, corpo))
+        h1 = f"Galpão para alugar — {reg}"
+        meta = f"Galpão para alugar em {reg}: {len(lst)} galpões logísticos e industriais para locação. Ficha técnica, docas, pé-direito e custo total por m²."
+        corpo = f"<p>Galpão para alugar na região {escape(reg)}: galpões logísticos e industriais para locação.</p>" + tabela(lst)
+        escrever(slug, cab(f"{h1} — galpão logístico e industrial | Aliança JFC", meta, url, h1, corpo))
         urls.append(url); links_r.append((reg, f"/galpoes/{slug}/", len(lst)))
-    h1 = "Galpões logísticos para locação no Brasil"
-    corpo = ("<p>Galpões logísticos e industriais para alugar em São Paulo, Minas Gerais, Sul, Nordeste e demais regiões, com ficha técnica e custo total por m².</p>"
+    h1 = "Galpão para alugar no Brasil: galpões logísticos e industriais"
+    corpo = ("<p>Galpão para alugar e galpão para locação (logístico e industrial) em São Paulo, Minas Gerais, Sul, Nordeste e demais regiões, com ficha técnica e custo total por m².</p>"
              "<h2>Por região</h2><ul class='links'>" + "".join(f"<li><a href='{u}'>{escape(n)}</a> ({c})</li>" for n, u, c in links_r) + "</ul>"
              "<h2>Por cidade</h2><ul class='links'>" + "".join(f"<li><a href='{u}'>{escape(n)}</a> ({c})</li>" for n, u, c in links_c) + "</ul>")
-    escrever("", cab(f"{h1} | Aliança JFC Negócios", f"{len(gs)} galpões logísticos para alugar em {len(links_c)} cidades do Brasil, com ficha técnica e custo total por m².", f"{SITE}/galpoes/", h1, corpo))
+    escrever("", cab(f"Galpão para alugar no Brasil — locação de galpão industrial e logístico | Aliança JFC", f"Galpão para alugar em {len(links_c)} cidades do Brasil: {len(gs)} galpões logísticos e industriais para locação, com ficha técnica e custo total por m².", f"{SITE}/galpoes/", h1, corpo))
     # bloco de links rastreáveis no rodapé de galpoes.html
     arq = os.path.join(ROOT, "galpoes.html")
     h = open(arq, encoding="utf-8").read()
