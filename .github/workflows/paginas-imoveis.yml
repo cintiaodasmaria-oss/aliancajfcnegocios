@@ -15,5 +15,5 @@ jobs:
         run: |
           git config user.name "paginas-imoveis"
           git config user.email "actions@users.noreply.github.com"
-          git add -A imovel sitemap.xml
+          git add -A imovel galpoes galpoes.html sitemap.xml
           git diff --cached --quiet || (git commit -m "Atualiza páginas dos imóveis" && git push)

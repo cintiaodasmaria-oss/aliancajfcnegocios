@@ -125,6 +125,131 @@ small{{color:#5b6b63}}
 </html>
 """
 
+# ---------------- GALPÕES: páginas por cidade, região e índice ----------------
+def rs(v):
+    return "R$ " + f"{float(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+def lista_galpoes():
+    try:
+        req = urllib.request.Request(API.replace("listPublic", "listGalpoesPublic"), headers={"User-Agent": "Mozilla/5.0"})
+        d = json.load(urllib.request.urlopen(req, timeout=60))
+        if d.get("ok") and d.get("data"):
+            return d["data"]
+    except Exception as e:
+        print("Galpões do painel indisponíveis, usando galpoes.json:", e)
+    try:
+        return json.load(open(os.path.join(ROOT, "galpoes.json"), encoding="utf-8"))
+    except Exception:
+        return []
+
+CSS_G = """body{margin:0;font-family:Poppins,Arial,sans-serif;background:#FAF9F5;color:#16211C;line-height:1.6}
+header{background:#123F32;color:#fff;padding:14px 20px}header a{color:#fff;text-decoration:none;font-weight:700}
+main{max-width:980px;margin:0 auto;padding:24px 18px 60px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;background:#fff}
+th,td{border:1px solid #dfe5e1;padding:8px 10px;text-align:left}th{background:#e8efe9}
+.btn{display:inline-block;background:#2E9A52;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;margin:6px 8px 6px 0}
+.btn.alt{background:#1B5E4A}small{color:#5b6b63}ul.links{columns:2;padding-left:18px}"""
+
+def cab(titulo, meta, url, h1, corpo, ld=None):
+    ldx = f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")}</script>' if ld else ""
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{escape(titulo)}</title>
+<meta name="description" content="{escape(meta)}">
+<link rel="canonical" href="{url}">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Aliança JFC Negócios">
+<meta property="og:title" content="{escape(titulo)}">
+<meta property="og:description" content="{escape(meta)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/assets/logo-mark.png">
+{ldx}
+<style>{CSS_G}</style>
+</head>
+<body>
+<header><a href="/">Aliança JFC Negócios</a> · CRECI 50.130J</header>
+<main>
+<nav><small><a href="/">Início</a> › <a href="/galpoes/">Galpões</a></small></nav>
+<h1>{escape(h1)}</h1>
+{corpo}
+<p><a class="btn" href="https://wa.me/5511984556597?text={urllib.request.quote('Olá! Quero saber mais sobre galpões: ' + h1)}" target="_blank" rel="noopener">Falar no WhatsApp</a><a class="btn alt" href="/galpoes.html">Ver todos os galpões</a></p>
+<p><small>Valores de referência por m² ao mês, sujeitos a confirmação. Aliança JFC Negócios, CRECI 50.130J.</small></p>
+</main>
+</body>
+</html>
+"""
+
+def tabela(gs):
+    linhas = []
+    for g in gs:
+        try:
+            custo = g["aluguel"] + g["cond"] + g["iptu"] if g.get("aluguel") and g.get("cond") is not None and g.get("iptu") is not None else None
+        except Exception:
+            custo = None
+        linhas.append("<tr>" + "".join(f"<td>{escape(str(x))}</td>" for x in [
+            g.get("ref", ""), f'{g.get("cidade","")}/{g.get("uf","")}', g.get("eixo", ""),
+            f'{int(g.get("abl") or 0):,}'.replace(",", ".") + " m²", g.get("modulos", ""),
+            f'{g.get("pd","")} m', g.get("docas", ""),
+            rs(g["aluguel"]) if g.get("aluguel") else "Sob consulta",
+            rs(custo) if custo else "—", g.get("quando", "")]) + "</tr>")
+    cab_t = "".join(f"<th>{c}</th>" for c in ["Ref.", "Cidade", "Região", "Área disponível", "Módulos", "Pé-direito", "Docas", "Aluguel/m²", "Custo total/m²", "Disponibilidade"])
+    return f'<div style="overflow-x:auto"><table><tr>{cab_t}</tr>{"".join(linhas)}</table></div>'
+
+def gerar_galpoes():
+    gs = [g for g in lista_galpoes() if g.get("cidade")]
+    if not gs:
+        return []
+    base = os.path.join(ROOT, "galpoes")
+    if os.path.isdir(base): shutil.rmtree(base)
+    por_cidade, por_regiao = {}, {}
+    for g in gs:
+        por_cidade.setdefault((g["cidade"], g.get("uf", "")), []).append(g)
+        if g.get("regiao"): por_regiao.setdefault(g["regiao"], []).append(g)
+    urls = [f"{SITE}/galpoes/"]
+    def escrever(slug, html):
+        d = os.path.join(base, slug) if slug else base
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(html)
+    links_c, links_r = [], []
+    for (cid, uf), lst in sorted(por_cidade.items()):
+        slug = slugify(f"{cid} {uf}"); url = f"{SITE}/galpoes/{slug}/"
+        h1 = f"Galpões logísticos para locação em {cid}/{uf}"
+        tot = sum(int(x.get("abl") or 0) for x in lst)
+        meta = f"{len(lst)} galpão(ões) logístico(s) para alugar em {cid}/{uf}, com {tot:,} m² disponíveis. Ficha técnica, docas, pé-direito e custo total por m².".replace(",", ".")
+        corpo = f"<p>Galpões logísticos e industriais disponíveis para locação em {escape(cid)}/{escape(uf)}, com ficha técnica e custo total por m² já calculado (aluguel + condomínio + IPTU).</p>" + tabela(lst)
+        ld = {"@context": "https://schema.org", "@type": "ItemList", "name": h1, "url": url,
+              "numberOfItems": len(lst), "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": f'Galpão {x.get("ref","")} — {cid}/{uf}'} for i, x in enumerate(lst)]}
+        escrever(slug, cab(f"{h1} | Aliança JFC Negócios", meta, url, h1, corpo, ld))
+        urls.append(url); links_c.append((f"{cid}/{uf}", f"/galpoes/{slug}/", len(lst)))
+    for reg, lst in sorted(por_regiao.items()):
+        slug = "regiao-" + slugify(reg); url = f"{SITE}/galpoes/{slug}/"
+        h1 = f"Galpões logísticos para locação — {reg}"
+        meta = f"{len(lst)} galpões logísticos para alugar em {reg}. Ficha técnica, docas, pé-direito e custo total por m²."
+        corpo = f"<p>Galpões logísticos e industriais para locação na região {escape(reg)}.</p>" + tabela(lst)
+        escrever(slug, cab(f"{h1} | Aliança JFC Negócios", meta, url, h1, corpo))
+        urls.append(url); links_r.append((reg, f"/galpoes/{slug}/", len(lst)))
+    h1 = "Galpões logísticos para locação no Brasil"
+    corpo = ("<p>Galpões logísticos e industriais para alugar em São Paulo, Minas Gerais, Sul, Nordeste e demais regiões, com ficha técnica e custo total por m².</p>"
+             "<h2>Por região</h2><ul class='links'>" + "".join(f"<li><a href='{u}'>{escape(n)}</a> ({c})</li>" for n, u, c in links_r) + "</ul>"
+             "<h2>Por cidade</h2><ul class='links'>" + "".join(f"<li><a href='{u}'>{escape(n)}</a> ({c})</li>" for n, u, c in links_c) + "</ul>")
+    escrever("", cab(f"{h1} | Aliança JFC Negócios", f"{len(gs)} galpões logísticos para alugar em {len(links_c)} cidades do Brasil, com ficha técnica e custo total por m².", f"{SITE}/galpoes/", h1, corpo))
+    # bloco de links rastreáveis no rodapé de galpoes.html
+    arq = os.path.join(ROOT, "galpoes.html")
+    h = open(arq, encoding="utf-8").read()
+    bloco = ("<!--GALPOES-LINKS--><nav class='wrap' style='padding:18px 0;font-size:14px'><strong>Galpões por cidade:</strong> " +
+             " · ".join(f"<a href='{u}'>{escape(n)}</a>" for n, u, c in links_c) + " · <a href='/galpoes/'>Ver todas</a></nav><!--/GALPOES-LINKS-->")
+    if "<!--GALPOES-LINKS-->" in h:
+        h = re.sub(r"<!--GALPOES-LINKS-->.*?<!--/GALPOES-LINKS-->", lambda m: bloco, h, flags=re.S)
+    else:
+        h = h.replace("<footer>", bloco + "\n<footer>", 1)
+    open(arq, "w", encoding="utf-8").write(h)
+    return urls
+
 def main():
     arq = sys.argv[1] if len(sys.argv) > 1 else None
     try:
@@ -146,9 +271,11 @@ def main():
         pasta = os.path.join(destino, caminho(l)); os.makedirs(pasta, exist_ok=True)
         open(os.path.join(pasta, "index.html"), "w", encoding="utf-8").write(pagina(l))
         urls.append(f"{SITE}/imovel/{caminho(l)}/")
+    urls_g = gerar_galpoes()
     hoje = datetime.date.today().isoformat()
     fixas = [(SITE + "/", "daily", "1.0"), (SITE + "/galpoes.html", "weekly", "0.9")]
     linhas = [f"  <url><loc>{u}</loc><lastmod>{hoje}</lastmod><changefreq>{c}</changefreq><priority>{pr}</priority></url>" for u, c, pr in fixas]
+    linhas += [f"  <url><loc>{escape(u)}</loc><lastmod>{hoje}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>" for u in urls_g]
     linhas += [f"  <url><loc>{escape(u)}</loc><lastmod>{hoje}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>" for u in urls]
     open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8").write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(linhas) + "\n</urlset>\n")
