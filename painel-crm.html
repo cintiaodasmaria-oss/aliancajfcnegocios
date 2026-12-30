@@ -872,10 +872,16 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
   function isLeadDoSite(l) { return typeof l.obs === 'string' && l.obs.startsWith('[LEAD SITE] '); }
 
   const BAIXA_LABEL = { vendido: 'Vendido', alugado: 'Alugado', desistiu: 'Proprietário desistiu', suspenso: 'Suspenso', outro: 'Outro motivo' };
+  // A planilha converte "30/12/2026" em data; aqui volta para dd/mm/aaaa.
+  function dataBr(v) {
+    if (!v) return '';
+    if (/^\d{4}-\d{2}-\d{2}T/.test(String(v))) { const d = new Date(v); if (!isNaN(d)) return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); }
+    return String(v);
+  }
   function baixaBoxHtml(l) {
     if (!l.baixaMotivo) return '';
     const partes = [BAIXA_LABEL[l.baixaMotivo] || l.baixaMotivo];
-    if (l.baixaData) partes.push(escapeHtml(l.baixaData));
+    if (l.baixaData) partes.push(escapeHtml(dataBr(l.baixaData)));
     if (l.baixaValor) partes.push('R$ ' + Number(l.baixaValor).toLocaleString('pt-BR'));
     if (l.baixaContraparte) partes.push(escapeHtml(l.baixaContraparte));
     return `<div class="baixa-box"><b>Baixa:</b> ${partes.join(' · ')}${l.baixaObs ? '<br>' + escapeHtml(l.baixaObs) : ''}</div>`;
@@ -1300,7 +1306,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     document.getElementById('baixa-titulo').textContent = l.baixaMotivo ? 'Editar baixa' : 'Dar baixa no cadastro';
     document.getElementById('baixa-sub').textContent = baixaTipo === 'galpao' ? ((l.ref || 'Fora do site') + ' · ' + (l.emp || l.dev) + ' · ' + (l.cidade || '')) : (formatProtocolo(l.numero) + ' · ' + (l.endereco || localTexto(l)));
     document.getElementById('baixa-motivo').value = l.baixaMotivo || '';
-    document.getElementById('baixa-data').value = l.baixaData || hojeBr();
+    document.getElementById('baixa-data').value = dataBr(l.baixaData) || hojeBr();
     document.getElementById('baixa-valor').value = l.baixaValor || '';
     document.getElementById('baixa-contraparte').value = l.baixaContraparte || '';
     document.getElementById('baixa-obs').value = l.baixaObs || '';
