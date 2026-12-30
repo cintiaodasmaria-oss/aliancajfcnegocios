@@ -64,6 +64,13 @@
   .imovel-cell b{display:block; font-size:.9rem;}
   .imovel-cell .protocolo{font-family:var(--mono); font-size:.68rem; color:var(--latao); display:block; margin-top:2px;}
   .badge-lead-site{display:inline-block; margin-top:4px; font-family:var(--mono); font-size:.64rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; background:var(--verde-profundo); color:var(--pergaminho); padding:3px 8px; border-radius:999px;}
+  .baixa-box{background:#f3ece0; border-left:3px solid var(--verde-musgo); padding:6px 10px; margin-top:6px; font-size:.78rem; border-radius:4px;}
+  .baixa-overlay{position:fixed; inset:0; background:rgba(20,30,20,.55); z-index:80; display:flex; align-items:center; justify-content:center;}
+  .baixa-overlay.hidden{display:none;}
+  .baixa-card{background:var(--pergaminho); border-radius:10px; padding:22px 24px; width:min(520px,92vw); max-height:92vh; overflow-y:auto;}
+  .baixa-card label{display:block; font-family:var(--mono); font-size:.68rem; margin:12px 0 4px;}
+  .baixa-card select,.baixa-card input,.baixa-card textarea{width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #cfc7b2; border-radius:6px; font:inherit; background:#fff;}
+  .st-baixado{background:#d9d4c7; color:#4a4a3a;}
   .status-pill{font-family:var(--mono); font-size:.65rem; padding:4px 10px; border-radius:999px; white-space:nowrap;}
   .st-rascunho{background:#e7e2d4;} .st-link{background:#dfe6d6; color:var(--verde-musgo);}
   .st-aprovado{background:#d6e4d0; color:var(--verde-profundo);} .st-fotos{background:#ecd9c7; color:var(--latao);}
@@ -194,6 +201,7 @@
       <div class="side-sub">
         <button data-view="publicado">Anunciados <span class="side-count" id="cnt-publicado">0</span></button>
         <button data-view="todos">Todos os cadastros</button>
+        <button data-view="baixados">Baixados <span class="side-count" id="cnt-baixados">0</span></button>
       </div>
     </div>
     <div class="side-group" id="grp-visitas">
@@ -262,9 +270,17 @@
         <button class="btn" id="btn-novo-radar" style="white-space:nowrap;">+ Anúncio</button>
       </div>
       <p class="empty-note" style="text-align:left;margin:0 0 12px;">Anúncios particulares captados nos portais pelas rodadas diárias. O botão Abordar abre o WhatsApp com a mensagem pronta e o link do anúncio, e marca como abordado. Quem já foi abordado, recusou ou já está no QuintoAndar fica fora da lista de novos.</p>
+      <div id="radar-bulk" class="baixa-box hidden" style="display:none;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;">
+        <b id="radar-bulk-count">0 selecionados</b>
+        <select id="radar-bulk-status"><option value="">Mudar status para…</option><option value="novo">Novo</option><option value="abordado">Abordado</option><option value="em conversa">Em conversa</option><option value="interessado">Interessado</option><option value="recusou">Recusou</option><option value="já no QuintoAndar">Já no QuintoAndar</option><option value="descartado">Descartado</option></select>
+        <button class="btn" onclick="radarBulkStatus()">Aplicar status</button>
+        <button class="del-btn" onclick="radarBulkRemove()">Remover selecionados</button>
+        <button class="del-btn" style="color:var(--verde-profundo);" onclick="radarSelLimpar()">Limpar seleção</button>
+        <span class="save-status" id="radar-bulk-status-msg" style="margin:0;"></span>
+      </div>
       <div class="list-wrap">
         <table class="simple">
-          <thead><tr><th>Imóvel</th><th>Anunciante</th><th>Valor</th><th>Fonte / data</th><th>Status</th><th>Ações</th></tr></thead>
+          <thead><tr><th style="width:34px;"><input type="checkbox" id="radar-sel-all" title="Selecionar todos os anúncios desta lista" onchange="radarSelTodos(this.checked)"></th><th>Imóvel</th><th>Anunciante</th><th>Valor</th><th>Fonte / data</th><th>Status</th><th>Ações</th></tr></thead>
           <tbody id="tbl-radar"></tbody>
         </table>
       </div>
@@ -274,6 +290,7 @@
         <div class="search-box" style="flex:1;min-width:240px;margin:0;">
           <input type="text" id="galpoes-search" placeholder="Buscar por Ref. (GL-12), cidade, empreendimento ou desenvolvedora" style="width:100%;max-width:520px;">
         </div>
+        <select id="galpoes-f-baixa" style="padding:8px 10px;border:1px solid #cfc7b2;border-radius:6px;background:#fff;"><option value="">Galpões ativos</option><option value="baixados">Baixados</option></select>
         <button class="btn" id="btn-novo-galpao" style="white-space:nowrap;">+ Cadastrar galpão</button>
       </div>
       <p class="empty-note" style="text-align:left;margin:0 0 12px;">Uso interno. A Ref. é o código que o cliente vê no anúncio do site. Empreendimento, endereço, desenvolvedora e contato nunca aparecem no site público. Cadastre aqui os galpões novos: não precisa mexer em código.</p>
@@ -542,6 +559,37 @@
   </div>
 </div>
 
+<!-- ========== DAR BAIXA ========== -->
+<div class="baixa-overlay hidden" id="baixa-overlay">
+  <div class="baixa-card">
+    <div class="brand" style="font-size:1rem;" id="baixa-titulo">Dar baixa no cadastro</div>
+    <p class="empty-note" style="margin:6px 0 0;" id="baixa-sub"></p>
+    <label>MOTIVO DA BAIXA</label>
+    <select id="baixa-motivo">
+      <option value="">Selecione…</option>
+      <option value="vendido">Vendido</option>
+      <option value="alugado">Alugado</option>
+      <option value="desistiu">Proprietário desistiu da venda/locação</option>
+      <option value="suspenso">Suspenso (temporário)</option>
+      <option value="outro">Outro motivo</option>
+    </select>
+    <label>DATA DA BAIXA</label>
+    <input id="baixa-data" placeholder="dd/mm/aaaa">
+    <label>VALOR FECHADO (opcional, só interno)</label>
+    <input id="baixa-valor" inputmode="decimal" placeholder="Ex.: 850000">
+    <label>COMPRADOR / LOCATÁRIO (opcional, só interno)</label>
+    <input id="baixa-contraparte" placeholder="Nome ou empresa">
+    <label>OBSERVAÇÃO (só interna)</label>
+    <textarea id="baixa-obs" rows="3"></textarea>
+    <p class="empty-note" style="margin:10px 0 0;">Ao dar baixa, o imóvel sai do site e do XML dos portais. Motivo, data, valor e comprador nunca aparecem em texto público.</p>
+    <div class="save-status" id="baixa-status"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:14px;">
+      <button class="btn btn-ghost" onclick="fecharBaixa()">Cancelar</button>
+      <button class="btn" id="baixa-salvar" onclick="salvarBaixa()">Confirmar baixa</button>
+    </div>
+  </div>
+</div>
+
 <!-- ========== EDITAR CADASTRO ========== -->
 <div class="wizard-overlay hidden" id="edit-overlay">
   <div class="wizard-topbar">
@@ -762,7 +810,8 @@ if (result.ok) {
     aprovado:  { title: 'Sessões de fotos — Para agendar', sub: 'Aprovados, aguardando agendamento de fotos.', status: 'aprovado' },
     fotos:     { title: 'Sessões de fotos — Agendadas', sub: 'Fotos já agendadas.', status: 'fotos' },
     publicado: { title: 'Imóveis anunciados', sub: 'Publicados no seu site.', status: 'publicado' },
-    todos:     { title: 'Todos os cadastros', sub: 'Busque por endereço ou código.', status: null },
+    todos:     { title: 'Todos os cadastros', sub: 'Busque por endereço ou código. Os baixados ficam na aba Baixados.', status: null },
+    baixados:  { title: 'Imóveis baixados', sub: 'Vendidos, alugados, desistências e suspensos. Não aparecem no site nem no XML.', status: null },
     visitas:   { title: 'Visitas — Pedidos pelo site', sub: 'Confira a identidade antes de confirmar qualquer visita.', status: null },
     radar:     { title: 'Radar — Anúncios particulares', sub: 'Proprietários que acabaram de anunciar nos portais.', status: null },
     galpoes:   { title: 'Galpões — Referências do site', sub: 'Descubra de qual empreendimento e desenvolvedora é cada Ref. do anúncio.', status: null },
@@ -774,7 +823,7 @@ if (result.ok) {
     const meta = VIEW_META[view];
     document.getElementById('view-title').textContent = meta.title;
     document.getElementById('view-sub').textContent = meta.sub;
-    document.getElementById('search-wrap').classList.toggle('hidden', view !== 'todos');
+    document.getElementById('search-wrap').classList.toggle('hidden', view !== 'todos' && view !== 'baixados');
     document.getElementById('view-inicio').classList.toggle('hidden', view !== 'inicio');
     document.getElementById('view-list').classList.toggle('hidden', view === 'inicio' || view === 'galpoes' || view === 'visitas' || view === 'radar');
     document.getElementById('view-radar').classList.toggle('hidden', view !== 'radar');
@@ -801,7 +850,8 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
   }
 
   function updateCounts() {
-    const by = status => LEADS.filter(l => l.status === status).length;
+    const by = status => LEADS.filter(l => l.status === status && !l.baixaMotivo).length;
+    document.getElementById('cnt-baixados').textContent = LEADS.filter(l => l.baixaMotivo).length;
     document.getElementById('cnt-rascunho').textContent = by('rascunho');
     document.getElementById('cnt-link').textContent = by('link');
     document.getElementById('cnt-aprovado').textContent = by('aprovado');
@@ -810,7 +860,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     document.getElementById('s-rascunho').textContent = by('rascunho');
     document.getElementById('s-fotos').textContent = by('fotos');
     document.getElementById('s-publicado').textContent = by('publicado');
-    document.getElementById('s-total').textContent = LEADS.length;
+    document.getElementById('s-total').textContent = LEADS.filter(l => !l.baixaMotivo).length;
   }
 
   const STATUS_LABEL = { rascunho: 'Rascunho', link: 'Link enviado', aprovado: 'Aprovado', fotos: 'Fotos agendadas', publicado: 'Anunciado' };
@@ -821,6 +871,21 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
 
   function isLeadDoSite(l) { return typeof l.obs === 'string' && l.obs.startsWith('[LEAD SITE] '); }
 
+  const BAIXA_LABEL = { vendido: 'Vendido', alugado: 'Alugado', desistiu: 'Proprietário desistiu', suspenso: 'Suspenso', outro: 'Outro motivo' };
+  // A planilha converte "30/12/2026" em data; aqui volta para dd/mm/aaaa.
+  function dataBr(v) {
+    if (!v) return '';
+    if (/^\d{4}-\d{2}-\d{2}T/.test(String(v))) { const d = new Date(v); if (!isNaN(d)) return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); }
+    return String(v);
+  }
+  function baixaBoxHtml(l) {
+    if (!l.baixaMotivo) return '';
+    const partes = [BAIXA_LABEL[l.baixaMotivo] || l.baixaMotivo];
+    if (l.baixaData) partes.push(escapeHtml(dataBr(l.baixaData)));
+    if (l.baixaValor) partes.push('R$ ' + Number(l.baixaValor).toLocaleString('pt-BR'));
+    if (l.baixaContraparte) partes.push(escapeHtml(l.baixaContraparte));
+    return `<div class="baixa-box"><b>Baixa:</b> ${partes.join(' · ')}${l.baixaObs ? '<br>' + escapeHtml(l.baixaObs) : ''}</div>`;
+  }
   function rowHtml(l, withActions) {
     return `<tr>
       <td class="imovel-cell">
@@ -828,12 +893,19 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
         ${escapeHtml(localTexto(l))}
         <span class="protocolo">${formatProtocolo(l.numero)} · ${escapeHtml(l.tipoImovel || '—')}</span>
         ${seloHtml(nivelProprietario(l), 'prop')}
+        ${baixaBoxHtml(l)}
         ${isLeadDoSite(l) ? `<span class="badge-lead-site" title="Cadastro enviado pelo proprietário no formulário público do site">📩 Lead do site — aguardando retorno</span>` : ''}
       </td>
-      <td><span class="status-pill ${STATUS_CLASS[l.status]}">${STATUS_LABEL[l.status] || l.status}</span></td>
+      <td>${l.baixaMotivo ? `<span class="status-pill st-baixado">Baixado</span>` : `<span class="status-pill ${STATUS_CLASS[l.status]}">${STATUS_LABEL[l.status] || l.status}</span>`}</td>
       <td>${escapeHtml(l.finalidade || '—')}</td>
       <td>${l.valor ? 'R$ ' + Number(l.valor).toLocaleString('pt-BR') : '—'}</td>
-      ${withActions ? `<td><div class="row-actions">
+      ${withActions && l.baixaMotivo ? `<td><div class="row-actions">
+          <button class="del-btn" style="color:var(--verde-profundo);" onclick="abrirBaixa('${l.id}')">editar baixa</button>
+          <button class="del-btn" style="color:var(--verde-profundo);" onclick="reativarLead('${l.id}')">reativar</button>
+          <button class="del-btn" style="color:var(--verde-profundo);" onclick="openEdit('${l.id}')">editar</button>
+          <button class="del-btn" onclick="deleteLead('${l.id}')">remover</button>
+        </div></td>` : ''}
+      ${withActions && !l.baixaMotivo ? `<td><div class="row-actions">
           <select onchange="updateStatus('${l.id}', this.value)">
             ${Object.keys(STATUS_LABEL).map(c => `<option value="${c}" ${c===l.status?'selected':''}>${STATUS_LABEL[c]}</option>`).join('')}
           </select>
@@ -841,6 +913,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
           ${l.publicarSite ? `<a class="del-btn" style="color:var(--verde-profundo);text-decoration:none;" href="https://www.aliancajfcnegocios.com.br/#imovel-${encodeURIComponent(l.id)}" target="_blank" rel="noopener" title="Abrir este anúncio no site Aliança">ver no site ↗</a>` : ''}
           <button class="del-btn" style="color:${l.publicarSite ? 'var(--verde-profundo)' : 'var(--verde-musgo)'};" onclick="togglePublicarSite('${l.id}', ${!!l.publicarSite})">${l.publicarSite ? '✓ no site' : 'publicar no site'}</button>
           ${l.publicarSite ? `<button class="del-btn" style="color:${l.destaque ? 'var(--verde-profundo)' : 'var(--verde-musgo)'};" title="Mostra este imóvel na faixa Destaques da página inicial do site" onclick="toggleDestaque('${l.id}', ${!!l.destaque})">${l.destaque ? '★ em destaque' : '☆ destacar'}</button>` : ''}
+          <button class="del-btn" style="color:var(--verde-profundo);" onclick="abrirBaixa('${l.id}')">dar baixa</button>
           <button class="del-btn" onclick="deleteLead('${l.id}')">remover</button>
         </div></td>` : ''}
     </tr>`;
@@ -851,13 +924,14 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     if (currentView === 'radar') { renderRadar(); return; }
     if (currentView === 'visitas') { renderVisitas(); return; }
     if (currentView === 'inicio') {
-      const recentes = [...LEADS].sort((a,b) => (b.numero||0) - (a.numero||0)).slice(0, 6);
+      const recentes = LEADS.filter(l => !l.baixaMotivo).sort((a,b) => (b.numero||0) - (a.numero||0)).slice(0, 6);
       document.getElementById('tbl-recentes').innerHTML = recentes.map(l => rowHtml(l, false)).join('')
         || `<tr><td colspan="4" class="empty-note">Nenhum cadastro ainda.</td></tr>`;
       return;
     }
     const meta = VIEW_META[currentView];
-    let list = meta.status ? LEADS.filter(l => l.status === meta.status) : LEADS;
+    let list = currentView === 'baixados' ? LEADS.filter(l => l.baixaMotivo)
+             : (meta.status ? LEADS.filter(l => l.status === meta.status) : LEADS).filter(l => !l.baixaMotivo);
     const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
     if (q) {
       list = list.filter(l =>
@@ -1010,7 +1084,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
       return;
     }
     GALPOES = r.data || [];
-    document.getElementById('cnt-galpoes').textContent = GALPOES.length;
+    document.getElementById('cnt-galpoes').textContent = GALPOES.filter(g => !g.baixaMotivo).length;
     renderGalpoes();
   }
   function fmtNum(v) { const n = Number(v); return v !== '' && isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : (v || '—'); }
@@ -1018,14 +1092,16 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     if (!GALPOES) return;
     const q = (document.getElementById('galpoes-search').value || '').trim().toLowerCase();
     const ordem = g => g.ref ? 0 : 1;
-    const list = [...GALPOES].sort((a, b) => ordem(a) - ordem(b) || String(a.ref || a.cod).localeCompare(String(b.ref || b.cod))).filter(g => !q || [g.ref, g.cod, g.dev, g.emp, g.cidade, g.end].some(x => String(x || '').toLowerCase().includes(q)));
+    const soBaixados = document.getElementById('galpoes-f-baixa').value === 'baixados';
+    const list = GALPOES.filter(g => soBaixados ? !!g.baixaMotivo : !g.baixaMotivo).sort((a, b) => ordem(a) - ordem(b) || String(a.ref || a.cod).localeCompare(String(b.ref || b.cod))).filter(g => !q || [g.ref, g.cod, g.dev, g.emp, g.cidade, g.end].some(x => String(x || '').toLowerCase().includes(q)));
     document.getElementById('tbl-galpoes').innerHTML = list.map(g => `<tr>
-      <td class="imovel-cell"><b>${escapeHtml(g.ref || 'Fora do site')}</b>${g.ref && String(g.publicar) !== 'Sim' ? '<span class="protocolo">oculto no site</span>' : ''}<span class="protocolo">cód. interno ${escapeHtml(g.cod)}</span></td>
+      <td class="imovel-cell"><b>${escapeHtml(g.ref || 'Fora do site')}</b>${baixaBoxHtml(g)}${!g.baixaMotivo && g.ref && String(g.publicar) !== 'Sim' ? '<span class="protocolo">oculto no site</span>' : ''}<span class="protocolo">cód. interno ${escapeHtml(g.cod)}</span></td>
       <td class="imovel-cell"><b>${escapeHtml(g.emp)}</b>${escapeHtml(g.dev)}<span class="protocolo">${escapeHtml(g.status)} · divulgação: ${escapeHtml(g.autorizado || '—')}</span></td>
       <td class="imovel-cell">${escapeHtml(g.cidade)}<span class="protocolo">${escapeHtml(g.end)}</span></td>
       <td class="imovel-cell">${fmtNum(g.abl)} m²<span class="protocolo">menor módulo ${fmtNum(g.menor)} m² · ${g.aluguel !== '' ? 'R$ ' + fmtNum(g.aluguel) + '/m²' : 'valor sob consulta'}</span></td>
       <td class="imovel-cell">${escapeHtml(g.contato || '—')}${g.obs ? `<span class="protocolo" title="${escapeHtml(g.obs)}">${escapeHtml(String(g.obs).slice(0, 140))}${String(g.obs).length > 140 ? '…' : ''}</span>` : ''}</td>
       <td><div class="row-actions">
+        ${g.baixaMotivo ? `<button class="del-btn" style="color:var(--verde-profundo);" onclick="abrirBaixa('${g.id}','galpao')">editar baixa</button><button class="del-btn" style="color:var(--verde-profundo);" onclick="reativarGalpao('${g.id}')">reativar</button>` : `<button class="del-btn" style="color:var(--verde-profundo);" onclick="abrirBaixa('${g.id}','galpao')">dar baixa</button>`}
         <button class="del-btn" style="color:var(--verde-profundo);" onclick="openGalpaoForm('${g.id}')">editar</button>
         <button class="del-btn" style="color:${String(g.publicar) === 'Sim' ? 'var(--verde-profundo)' : 'var(--verde-musgo)'};" onclick="toggleGalpaoPublicar('${g.id}')">${String(g.publicar) === 'Sim' ? '✓ no site' : 'publicar no site'}</button>
         <button class="del-btn" onclick="removeGalpao('${g.id}')">remover</button>
@@ -1033,15 +1109,16 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     </tr>`).join('') || '<tr><td colspan="6" class="empty-note">Nenhum galpão encontrado.</td></tr>';
   }
   document.getElementById('galpoes-search').addEventListener('input', renderGalpoes);
+  document.getElementById('galpoes-f-baixa').addEventListener('change', renderGalpoes);
 
   // ---------- RADAR: anúncios particulares ----------
   let RADAR = null;
   const RADAR_STATUS_LIST = ['novo','abordado','em conversa','interessado','recusou','já no QuintoAndar','descartado'];
   async function loadRadar() {
-    document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="6" class="empty-note">Carregando o radar…</td></tr>';
+    document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="7" class="empty-note">Carregando o radar…</td></tr>';
     const r = await apiGetRetry('listRadar', 3);
     if (!r || !r.ok) {
-      document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="6" class="empty-note">Não consegui carregar o radar (' + escapeHtml((r && r.error) || 'sem resposta') + '). Se aparecer "Ação desconhecida", falta atualizar o Code.gs no Apps Script.</td></tr>';
+      document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="7" class="empty-note">Não consegui carregar o radar (' + escapeHtml((r && r.error) || 'sem resposta') + '). Se aparecer "Ação desconhecida", falta atualizar o Code.gs no Apps Script.</td></tr>';
       return;
     }
     RADAR = r.data || [];
@@ -1067,7 +1144,9 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     const list = RADAR.filter(a => (!ft || a.tipo === ft) && (!fc || a.cidade === fc) && (!fs || (a.status || 'novo') === fs)
       && (!q || [a.endereco, a.bairro, a.cidade, a.anunciante, a.telefone, a.fonte, a.imovel].some(x => String(x || '').toLowerCase().includes(q))))
       .sort((a, b) => String(b.capturadoEm).localeCompare(String(a.capturadoEm)));
+    RADAR_VISIVEIS = list.map(a => a.id);
     document.getElementById('tbl-radar').innerHTML = list.map(a => `<tr>
+      <td><input type="checkbox" class="radar-sel" ${RADAR_SEL.has(a.id) ? 'checked' : ''} onchange="radarSelUm('${a.id}', this.checked)"></td>
       <td class="imovel-cell"><b>${escapeHtml(a.imovel || 'Imóvel')}</b>${escapeHtml(a.endereco || a.bairro || 'endereço a confirmar')}<span class="protocolo">${escapeHtml(a.cidade)} · ${escapeHtml(a.tipo)}</span></td>
       <td class="imovel-cell">${escapeHtml(a.anunciante || '—')}<span class="protocolo">${escapeHtml(a.telefone || 'sem telefone')}</span></td>
       <td>${a.valor !== '' && a.valor != null ? 'R$ ' + fmtNum(a.valor) : '—'}</td>
@@ -1077,7 +1156,59 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
         ${a.telefone && (a.status || 'novo') === 'novo' ? `<button class="del-btn" style="color:var(--verde-profundo);" onclick="abordarRadar('${a.id}')">Abordar</button>` : ''}
         <button class="del-btn" onclick="removeRadar('${a.id}')">remover</button>
       </div></td>
-    </tr>`).join('') || '<tr><td colspan="6" class="empty-note">Nenhum anúncio com esses filtros.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="7" class="empty-note">Nenhum anúncio com esses filtros.</td></tr>';
+    radarSelAtualiza();
+  }
+  // ---- seleção em massa do radar ----
+  let RADAR_SEL = new Set(), RADAR_VISIVEIS = [];
+  function radarSelAtualiza() {
+    RADAR_SEL.forEach(id => { if (!(RADAR || []).some(a => a.id === id)) RADAR_SEL.delete(id); });
+    const n = RADAR_SEL.size;
+    const box = document.getElementById('radar-bulk');
+    box.classList.toggle('hidden', n === 0);
+    box.style.display = n === 0 ? 'none' : 'flex';
+    document.getElementById('radar-bulk-count').textContent = n + (n === 1 ? ' selecionado' : ' selecionados');
+    const todos = RADAR_VISIVEIS.length > 0 && RADAR_VISIVEIS.every(id => RADAR_SEL.has(id));
+    document.getElementById('radar-sel-all').checked = todos;
+  }
+  function radarSelUm(id, on) { if (on) RADAR_SEL.add(id); else RADAR_SEL.delete(id); radarSelAtualiza(); }
+  function radarSelTodos(on) {
+    RADAR_VISIVEIS.forEach(id => { if (on) RADAR_SEL.add(id); else RADAR_SEL.delete(id); });
+    document.querySelectorAll('#tbl-radar .radar-sel').forEach(c => { c.checked = on; });
+    radarSelAtualiza();
+  }
+  function radarSelLimpar() { RADAR_SEL.clear(); document.querySelectorAll('#tbl-radar .radar-sel').forEach(c => { c.checked = false; }); radarSelAtualiza(); }
+  async function radarBulkStatus() {
+    const st = document.getElementById('radar-bulk-status').value;
+    const msg = document.getElementById('radar-bulk-status-msg');
+    if (!st) { msg.textContent = 'Escolha o novo status.'; return; }
+    const ids = [...RADAR_SEL];
+    if (!ids.length) return;
+    if (!confirm('Mudar o status de ' + ids.length + ' anúncio(s) para "' + st + '"?')) return;
+    try {
+      for (let i = 0; i < ids.length; i += 40) {
+        msg.textContent = 'Salvando ' + Math.min(i + 40, ids.length) + ' de ' + ids.length + '…';
+        const r = await apiGet('saveRadar', { rows: JSON.stringify(ids.slice(i, i + 40).map(id => ({ id, status: st }))) });
+        if (!(r && r.ok)) { msg.textContent = 'Erro: ' + ((r && r.error) || 'sem resposta') + '. Confira a lista antes de repetir.'; await loadRadar(); return; }
+      }
+      RADAR_SEL.clear(); document.getElementById('radar-bulk-status').value = ''; msg.textContent = '';
+    } catch (err) { msg.textContent = 'Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message; }
+    await loadRadar();
+  }
+  async function radarBulkRemove() {
+    const ids = [...RADAR_SEL];
+    const msg = document.getElementById('radar-bulk-status-msg');
+    if (!ids.length) return;
+    if (!confirm('Remover ' + ids.length + ' anúncio(s) do radar? Isso apaga as linhas e não dá para desfazer. Se só quer tirar da fila, use o status "descartado".')) return;
+    try {
+      for (let i = 0; i < ids.length; i += 40) {
+        msg.textContent = 'Removendo ' + Math.min(i + 40, ids.length) + ' de ' + ids.length + '…';
+        const r = await apiGet('deleteRadar', { id: ids.slice(i, i + 40).join(',') });
+        if (!(r && r.ok)) { msg.textContent = 'Erro: ' + ((r && r.error) || 'sem resposta') + '. Confira a lista antes de repetir.'; await loadRadar(); return; }
+      }
+      RADAR_SEL.clear(); msg.textContent = '';
+    } catch (err) { msg.textContent = 'Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message; }
+    await loadRadar();
   }
   ['radar-search'].forEach(id => document.getElementById(id).addEventListener('input', renderRadar));
   ['radar-f-tipo','radar-f-cidade','radar-f-status'].forEach(id => document.getElementById(id).addEventListener('change', renderRadar));
@@ -1150,6 +1281,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
   }
   async function toggleGalpaoPublicar(id) {
     const g = (GALPOES || []).find(x => x.id === id); if (!g) return;
+    if (g.baixaMotivo) { alert('Este galpão está baixado. Reative antes de publicar no site.'); return; }
     const novo = String(g.publicar) === 'Sim' ? 'Não' : 'Sim';
     try { const r = await apiGet('saveGalpao', { g: JSON.stringify({ id, publicar: novo }) }); if (r && r.ok) { GALPOES = null; await loadGalpoes(); } else alert('Erro: ' + ((r && r.error) || 'sem resposta')); } catch (err) { alert('Servidor demorou a responder. Confira a lista: ' + err.message); }
   }
@@ -1164,7 +1296,66 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
 
   async function updateStatus(id, status) { try { const r = await apiPost({ action: 'updateStatus', id, status }); const l = LEADS.find(x => x.id === id); if (r && r.ok && l) { l.status = status; updateCounts(); renderView(); } else { await loadLeads(); } } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); } }
   async function toggleDestaque(id, current) { try { const r = await apiPost({ action: 'update', id, fields: { destaque: !current } }); const l = LEADS.find(x => x.id === id); if (r && r.ok && l) { l.destaque = !current; renderView(); loadLeads().catch(() => {}); } else { await loadLeads(); } } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); } }
-  async function togglePublicarSite(id, current) { const _l = LEADS.find(x => x.id === id); if (!current && _l && nivelProprietario(_l) === 'r' && !confirm('Atenção: este proprietário ainda está 🔴 (sem CPF e documento conferido). Pela regra de segurança, o anúncio só vai ao ar no 🟡. Publicar mesmo assim?')) return; try { const r = await apiPost({ action: 'update', id, fields: { publicarSite: !current } }); const l = LEADS.find(x => x.id === id); if (r && r.ok && l) { l.publicarSite = !current; renderView(); loadLeads().catch(() => {}); } else { await loadLeads(); } } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); } }
+  async function togglePublicarSite(id, current) { const _l = LEADS.find(x => x.id === id); if (_l && _l.baixaMotivo) { alert('Este imóvel está baixado. Reative antes de publicar no site.'); return; } if (!current && _l && nivelProprietario(_l) === 'r' && !confirm('Atenção: este proprietário ainda está 🔴 (sem CPF e documento conferido). Pela regra de segurança, o anúncio só vai ao ar no 🟡. Publicar mesmo assim?')) return; try { const r = await apiPost({ action: 'update', id, fields: { publicarSite: !current } }); const l = LEADS.find(x => x.id === id); if (r && r.ok && l) { l.publicarSite = !current; renderView(); loadLeads().catch(() => {}); } else { await loadLeads(); } } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); } }
+  // ---------- BAIXA (vendido / alugado / desistiu / suspenso) ----------
+  let baixaId = null, baixaTipo = 'lead';
+  function abrirBaixa(id, tipo) {
+    baixaTipo = tipo === 'galpao' ? 'galpao' : 'lead';
+    const l = baixaTipo === 'galpao' ? (GALPOES || []).find(x => x.id === id) : LEADS.find(x => x.id === id); if (!l) return;
+    baixaId = id;
+    document.getElementById('baixa-titulo').textContent = l.baixaMotivo ? 'Editar baixa' : 'Dar baixa no cadastro';
+    document.getElementById('baixa-sub').textContent = baixaTipo === 'galpao' ? ((l.ref || 'Fora do site') + ' · ' + (l.emp || l.dev) + ' · ' + (l.cidade || '')) : (formatProtocolo(l.numero) + ' · ' + (l.endereco || localTexto(l)));
+    document.getElementById('baixa-motivo').value = l.baixaMotivo || '';
+    document.getElementById('baixa-data').value = dataBr(l.baixaData) || hojeBr();
+    document.getElementById('baixa-valor').value = l.baixaValor || '';
+    document.getElementById('baixa-contraparte').value = l.baixaContraparte || '';
+    document.getElementById('baixa-obs').value = l.baixaObs || '';
+    document.getElementById('baixa-status').textContent = '';
+    document.getElementById('baixa-overlay').classList.remove('hidden');
+  }
+  function fecharBaixa() { baixaId = null; document.getElementById('baixa-overlay').classList.add('hidden'); }
+  async function salvarBaixa() {
+    const st = document.getElementById('baixa-status');
+    const motivo = document.getElementById('baixa-motivo').value;
+    if (!motivo) { st.textContent = 'Escolha o motivo da baixa.'; return; }
+    const data = document.getElementById('baixa-data').value.trim() || hojeBr();
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(data)) { st.textContent = 'Use a data no formato dd/mm/aaaa.'; return; }
+    const fields = {
+      baixaMotivo: motivo, baixaData: data,
+      baixaValor: document.getElementById('baixa-valor').value.trim(),
+      baixaContraparte: document.getElementById('baixa-contraparte').value.trim(),
+      baixaObs: document.getElementById('baixa-obs').value.trim(),
+      publicarSite: false, destaque: false
+    };
+    st.textContent = 'Salvando…';
+    try {
+      let r;
+      if (baixaTipo === 'galpao') {
+        const gf = Object.assign({}, fields, { id: baixaId, publicar: 'Não' }); delete gf.publicarSite; delete gf.destaque;
+        r = await apiGet('saveGalpao', { g: JSON.stringify(gf) });
+        if (r && r.ok) { fecharBaixa(); GALPOES = null; await loadGalpoes(); return; }
+      } else {
+        r = await apiPost({ action: 'update', id: baixaId, fields });
+        if (r && r.ok) { fecharBaixa(); await loadLeads(); return; }
+      }
+      st.textContent = 'Erro: ' + ((r && r.error) || 'sem resposta');
+    } catch (err) { st.textContent = 'Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message; }
+  }
+  async function reativarGalpao(id) {
+    if (!confirm('Reativar este galpão? Ele volta à lista de ativos, mas continua fora do site até você clicar em "publicar no site".')) return;
+    try {
+      const r = await apiGet('saveGalpao', { g: JSON.stringify({ id, baixaMotivo: '', baixaData: '', baixaValor: '', baixaContraparte: '', baixaObs: '' }) });
+      if (r && r.ok) { GALPOES = null; await loadGalpoes(); } else { alert('Erro: ' + ((r && r.error) || 'sem resposta')); }
+    } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); }
+  }
+  async function reativarLead(id) {
+    if (!confirm('Reativar este imóvel? Ele volta às listas normais, mas continua fora do site até você clicar em "publicar no site".')) return;
+    try {
+      const r = await apiPost({ action: 'update', id, fields: { baixaMotivo: '', baixaData: '', baixaValor: '', baixaContraparte: '', baixaObs: '' } });
+      if (r && r.ok) { await loadLeads(); } else { alert('Erro: ' + ((r && r.error) || 'sem resposta')); }
+    } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); }
+  }
+
   async function deleteLead(id) { if (!confirm('Remover este cadastro?')) return; try { const r = await apiPost({ action: 'delete', id }); if (r && r.ok) { LEADS = LEADS.filter(x => x.id !== id); updateCounts(); renderView(); } else { await loadLeads(); } } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); } }
 
   // ================= WIZARD =================
