@@ -282,6 +282,7 @@
         <div class="search-box" style="flex:1;min-width:240px;margin:0;">
           <input type="text" id="galpoes-search" placeholder="Buscar por Ref. (GL-12), cidade, empreendimento ou desenvolvedora" style="width:100%;max-width:520px;">
         </div>
+        <select id="galpoes-f-baixa" style="padding:8px 10px;border:1px solid #cfc7b2;border-radius:6px;background:#fff;"><option value="">Galpões ativos</option><option value="baixados">Baixados</option></select>
         <button class="btn" id="btn-novo-galpao" style="white-space:nowrap;">+ Cadastrar galpão</button>
       </div>
       <p class="empty-note" style="text-align:left;margin:0 0 12px;">Uso interno. A Ref. é o código que o cliente vê no anúncio do site. Empreendimento, endereço, desenvolvedora e contato nunca aparecem no site público. Cadastre aqui os galpões novos: não precisa mexer em código.</p>
@@ -1069,7 +1070,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
       return;
     }
     GALPOES = r.data || [];
-    document.getElementById('cnt-galpoes').textContent = GALPOES.length;
+    document.getElementById('cnt-galpoes').textContent = GALPOES.filter(g => !g.baixaMotivo).length;
     renderGalpoes();
   }
   function fmtNum(v) { const n = Number(v); return v !== '' && isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : (v || '—'); }
@@ -1077,14 +1078,16 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     if (!GALPOES) return;
     const q = (document.getElementById('galpoes-search').value || '').trim().toLowerCase();
     const ordem = g => g.ref ? 0 : 1;
-    const list = [...GALPOES].sort((a, b) => ordem(a) - ordem(b) || String(a.ref || a.cod).localeCompare(String(b.ref || b.cod))).filter(g => !q || [g.ref, g.cod, g.dev, g.emp, g.cidade, g.end].some(x => String(x || '').toLowerCase().includes(q)));
+    const soBaixados = document.getElementById('galpoes-f-baixa').value === 'baixados';
+    const list = GALPOES.filter(g => soBaixados ? !!g.baixaMotivo : !g.baixaMotivo).sort((a, b) => ordem(a) - ordem(b) || String(a.ref || a.cod).localeCompare(String(b.ref || b.cod))).filter(g => !q || [g.ref, g.cod, g.dev, g.emp, g.cidade, g.end].some(x => String(x || '').toLowerCase().includes(q)));
     document.getElementById('tbl-galpoes').innerHTML = list.map(g => `<tr>
-      <td class="imovel-cell"><b>${escapeHtml(g.ref || 'Fora do site')}</b>${g.ref && String(g.publicar) !== 'Sim' ? '<span class="protocolo">oculto no site</span>' : ''}<span class="protocolo">cód. interno ${escapeHtml(g.cod)}</span></td>
+      <td class="imovel-cell"><b>${escapeHtml(g.ref || 'Fora do site')}</b>${baixaBoxHtml(g)}${!g.baixaMotivo && g.ref && String(g.publicar) !== 'Sim' ? '<span class="protocolo">oculto no site</span>' : ''}<span class="protocolo">cód. interno ${escapeHtml(g.cod)}</span></td>
       <td class="imovel-cell"><b>${escapeHtml(g.emp)}</b>${escapeHtml(g.dev)}<span class="protocolo">${escapeHtml(g.status)} · divulgação: ${escapeHtml(g.autorizado || '—')}</span></td>
       <td class="imovel-cell">${escapeHtml(g.cidade)}<span class="protocolo">${escapeHtml(g.end)}</span></td>
       <td class="imovel-cell">${fmtNum(g.abl)} m²<span class="protocolo">menor módulo ${fmtNum(g.menor)} m² · ${g.aluguel !== '' ? 'R$ ' + fmtNum(g.aluguel) + '/m²' : 'valor sob consulta'}</span></td>
       <td class="imovel-cell">${escapeHtml(g.contato || '—')}${g.obs ? `<span class="protocolo" title="${escapeHtml(g.obs)}">${escapeHtml(String(g.obs).slice(0, 140))}${String(g.obs).length > 140 ? '…' : ''}</span>` : ''}</td>
       <td><div class="row-actions">
+        ${g.baixaMotivo ? `<button class="del-btn" style="color:var(--verde-profundo);" onclick="abrirBaixa('${g.id}','galpao')">editar baixa</button><button class="del-btn" style="color:var(--verde-profundo);" onclick="reativarGalpao('${g.id}')">reativar</button>` : `<button class="del-btn" style="color:var(--verde-profundo);" onclick="abrirBaixa('${g.id}','galpao')">dar baixa</button>`}
         <button class="del-btn" style="color:var(--verde-profundo);" onclick="openGalpaoForm('${g.id}')">editar</button>
         <button class="del-btn" style="color:${String(g.publicar) === 'Sim' ? 'var(--verde-profundo)' : 'var(--verde-musgo)'};" onclick="toggleGalpaoPublicar('${g.id}')">${String(g.publicar) === 'Sim' ? '✓ no site' : 'publicar no site'}</button>
         <button class="del-btn" onclick="removeGalpao('${g.id}')">remover</button>
@@ -1092,6 +1095,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     </tr>`).join('') || '<tr><td colspan="6" class="empty-note">Nenhum galpão encontrado.</td></tr>';
   }
   document.getElementById('galpoes-search').addEventListener('input', renderGalpoes);
+  document.getElementById('galpoes-f-baixa').addEventListener('change', renderGalpoes);
 
   // ---------- RADAR: anúncios particulares ----------
   let RADAR = null;
@@ -1209,6 +1213,7 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
   }
   async function toggleGalpaoPublicar(id) {
     const g = (GALPOES || []).find(x => x.id === id); if (!g) return;
+    if (g.baixaMotivo) { alert('Este galpão está baixado. Reative antes de publicar no site.'); return; }
     const novo = String(g.publicar) === 'Sim' ? 'Não' : 'Sim';
     try { const r = await apiGet('saveGalpao', { g: JSON.stringify({ id, publicar: novo }) }); if (r && r.ok) { GALPOES = null; await loadGalpoes(); } else alert('Erro: ' + ((r && r.error) || 'sem resposta')); } catch (err) { alert('Servidor demorou a responder. Confira a lista: ' + err.message); }
   }
@@ -1225,12 +1230,13 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
   async function toggleDestaque(id, current) { try { const r = await apiPost({ action: 'update', id, fields: { destaque: !current } }); const l = LEADS.find(x => x.id === id); if (r && r.ok && l) { l.destaque = !current; renderView(); loadLeads().catch(() => {}); } else { await loadLeads(); } } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); } }
   async function togglePublicarSite(id, current) { const _l = LEADS.find(x => x.id === id); if (_l && _l.baixaMotivo) { alert('Este imóvel está baixado. Reative antes de publicar no site.'); return; } if (!current && _l && nivelProprietario(_l) === 'r' && !confirm('Atenção: este proprietário ainda está 🔴 (sem CPF e documento conferido). Pela regra de segurança, o anúncio só vai ao ar no 🟡. Publicar mesmo assim?')) return; try { const r = await apiPost({ action: 'update', id, fields: { publicarSite: !current } }); const l = LEADS.find(x => x.id === id); if (r && r.ok && l) { l.publicarSite = !current; renderView(); loadLeads().catch(() => {}); } else { await loadLeads(); } } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); } }
   // ---------- BAIXA (vendido / alugado / desistiu / suspenso) ----------
-  let baixaId = null;
-  function abrirBaixa(id) {
-    const l = LEADS.find(x => x.id === id); if (!l) return;
+  let baixaId = null, baixaTipo = 'lead';
+  function abrirBaixa(id, tipo) {
+    baixaTipo = tipo === 'galpao' ? 'galpao' : 'lead';
+    const l = baixaTipo === 'galpao' ? (GALPOES || []).find(x => x.id === id) : LEADS.find(x => x.id === id); if (!l) return;
     baixaId = id;
     document.getElementById('baixa-titulo').textContent = l.baixaMotivo ? 'Editar baixa' : 'Dar baixa no cadastro';
-    document.getElementById('baixa-sub').textContent = formatProtocolo(l.numero) + ' · ' + (l.endereco || localTexto(l));
+    document.getElementById('baixa-sub').textContent = baixaTipo === 'galpao' ? ((l.ref || 'Fora do site') + ' · ' + (l.emp || l.dev) + ' · ' + (l.cidade || '')) : (formatProtocolo(l.numero) + ' · ' + (l.endereco || localTexto(l)));
     document.getElementById('baixa-motivo').value = l.baixaMotivo || '';
     document.getElementById('baixa-data').value = l.baixaData || hojeBr();
     document.getElementById('baixa-valor').value = l.baixaValor || '';
@@ -1255,9 +1261,24 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     };
     st.textContent = 'Salvando…';
     try {
-      const r = await apiPost({ action: 'update', id: baixaId, fields });
-      if (r && r.ok) { fecharBaixa(); await loadLeads(); } else { st.textContent = 'Erro: ' + ((r && r.error) || 'sem resposta'); }
+      let r;
+      if (baixaTipo === 'galpao') {
+        const gf = Object.assign({}, fields, { id: baixaId, publicar: 'Não' }); delete gf.publicarSite; delete gf.destaque;
+        r = await apiGet('saveGalpao', { g: JSON.stringify(gf) });
+        if (r && r.ok) { fecharBaixa(); GALPOES = null; await loadGalpoes(); return; }
+      } else {
+        r = await apiPost({ action: 'update', id: baixaId, fields });
+        if (r && r.ok) { fecharBaixa(); await loadLeads(); return; }
+      }
+      st.textContent = 'Erro: ' + ((r && r.error) || 'sem resposta');
     } catch (err) { st.textContent = 'Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message; }
+  }
+  async function reativarGalpao(id) {
+    if (!confirm('Reativar este galpão? Ele volta à lista de ativos, mas continua fora do site até você clicar em "publicar no site".')) return;
+    try {
+      const r = await apiGet('saveGalpao', { g: JSON.stringify({ id, baixaMotivo: '', baixaData: '', baixaValor: '', baixaContraparte: '', baixaObs: '' }) });
+      if (r && r.ok) { GALPOES = null; await loadGalpoes(); } else { alert('Erro: ' + ((r && r.error) || 'sem resposta')); }
+    } catch (err) { alert('Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message); }
   }
   async function reativarLead(id) {
     if (!confirm('Reativar este imóvel? Ele volta às listas normais, mas continua fora do site até você clicar em "publicar no site".')) return;
