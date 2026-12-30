@@ -270,9 +270,17 @@
         <button class="btn" id="btn-novo-radar" style="white-space:nowrap;">+ Anúncio</button>
       </div>
       <p class="empty-note" style="text-align:left;margin:0 0 12px;">Anúncios particulares captados nos portais pelas rodadas diárias. O botão Abordar abre o WhatsApp com a mensagem pronta e o link do anúncio, e marca como abordado. Quem já foi abordado, recusou ou já está no QuintoAndar fica fora da lista de novos.</p>
+      <div id="radar-bulk" class="baixa-box hidden" style="display:none;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;">
+        <b id="radar-bulk-count">0 selecionados</b>
+        <select id="radar-bulk-status"><option value="">Mudar status para…</option><option value="novo">Novo</option><option value="abordado">Abordado</option><option value="em conversa">Em conversa</option><option value="interessado">Interessado</option><option value="recusou">Recusou</option><option value="já no QuintoAndar">Já no QuintoAndar</option><option value="descartado">Descartado</option></select>
+        <button class="btn" onclick="radarBulkStatus()">Aplicar status</button>
+        <button class="del-btn" onclick="radarBulkRemove()">Remover selecionados</button>
+        <button class="del-btn" style="color:var(--verde-profundo);" onclick="radarSelLimpar()">Limpar seleção</button>
+        <span class="save-status" id="radar-bulk-status-msg" style="margin:0;"></span>
+      </div>
       <div class="list-wrap">
         <table class="simple">
-          <thead><tr><th>Imóvel</th><th>Anunciante</th><th>Valor</th><th>Fonte / data</th><th>Status</th><th>Ações</th></tr></thead>
+          <thead><tr><th style="width:34px;"><input type="checkbox" id="radar-sel-all" title="Selecionar todos os anúncios desta lista" onchange="radarSelTodos(this.checked)"></th><th>Imóvel</th><th>Anunciante</th><th>Valor</th><th>Fonte / data</th><th>Status</th><th>Ações</th></tr></thead>
           <tbody id="tbl-radar"></tbody>
         </table>
       </div>
@@ -1101,10 +1109,10 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
   let RADAR = null;
   const RADAR_STATUS_LIST = ['novo','abordado','em conversa','interessado','recusou','já no QuintoAndar','descartado'];
   async function loadRadar() {
-    document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="6" class="empty-note">Carregando o radar…</td></tr>';
+    document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="7" class="empty-note">Carregando o radar…</td></tr>';
     const r = await apiGetRetry('listRadar', 3);
     if (!r || !r.ok) {
-      document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="6" class="empty-note">Não consegui carregar o radar (' + escapeHtml((r && r.error) || 'sem resposta') + '). Se aparecer "Ação desconhecida", falta atualizar o Code.gs no Apps Script.</td></tr>';
+      document.getElementById('tbl-radar').innerHTML = '<tr><td colspan="7" class="empty-note">Não consegui carregar o radar (' + escapeHtml((r && r.error) || 'sem resposta') + '). Se aparecer "Ação desconhecida", falta atualizar o Code.gs no Apps Script.</td></tr>';
       return;
     }
     RADAR = r.data || [];
@@ -1130,7 +1138,9 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
     const list = RADAR.filter(a => (!ft || a.tipo === ft) && (!fc || a.cidade === fc) && (!fs || (a.status || 'novo') === fs)
       && (!q || [a.endereco, a.bairro, a.cidade, a.anunciante, a.telefone, a.fonte, a.imovel].some(x => String(x || '').toLowerCase().includes(q))))
       .sort((a, b) => String(b.capturadoEm).localeCompare(String(a.capturadoEm)));
+    RADAR_VISIVEIS = list.map(a => a.id);
     document.getElementById('tbl-radar').innerHTML = list.map(a => `<tr>
+      <td><input type="checkbox" class="radar-sel" ${RADAR_SEL.has(a.id) ? 'checked' : ''} onchange="radarSelUm('${a.id}', this.checked)"></td>
       <td class="imovel-cell"><b>${escapeHtml(a.imovel || 'Imóvel')}</b>${escapeHtml(a.endereco || a.bairro || 'endereço a confirmar')}<span class="protocolo">${escapeHtml(a.cidade)} · ${escapeHtml(a.tipo)}</span></td>
       <td class="imovel-cell">${escapeHtml(a.anunciante || '—')}<span class="protocolo">${escapeHtml(a.telefone || 'sem telefone')}</span></td>
       <td>${a.valor !== '' && a.valor != null ? 'R$ ' + fmtNum(a.valor) : '—'}</td>
@@ -1140,7 +1150,59 @@ if (!result || !result.ok) { document.getElementById('view-sub').textContent = '
         ${a.telefone && (a.status || 'novo') === 'novo' ? `<button class="del-btn" style="color:var(--verde-profundo);" onclick="abordarRadar('${a.id}')">Abordar</button>` : ''}
         <button class="del-btn" onclick="removeRadar('${a.id}')">remover</button>
       </div></td>
-    </tr>`).join('') || '<tr><td colspan="6" class="empty-note">Nenhum anúncio com esses filtros.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="7" class="empty-note">Nenhum anúncio com esses filtros.</td></tr>';
+    radarSelAtualiza();
+  }
+  // ---- seleção em massa do radar ----
+  let RADAR_SEL = new Set(), RADAR_VISIVEIS = [];
+  function radarSelAtualiza() {
+    RADAR_SEL.forEach(id => { if (!(RADAR || []).some(a => a.id === id)) RADAR_SEL.delete(id); });
+    const n = RADAR_SEL.size;
+    const box = document.getElementById('radar-bulk');
+    box.classList.toggle('hidden', n === 0);
+    box.style.display = n === 0 ? 'none' : 'flex';
+    document.getElementById('radar-bulk-count').textContent = n + (n === 1 ? ' selecionado' : ' selecionados');
+    const todos = RADAR_VISIVEIS.length > 0 && RADAR_VISIVEIS.every(id => RADAR_SEL.has(id));
+    document.getElementById('radar-sel-all').checked = todos;
+  }
+  function radarSelUm(id, on) { if (on) RADAR_SEL.add(id); else RADAR_SEL.delete(id); radarSelAtualiza(); }
+  function radarSelTodos(on) {
+    RADAR_VISIVEIS.forEach(id => { if (on) RADAR_SEL.add(id); else RADAR_SEL.delete(id); });
+    document.querySelectorAll('#tbl-radar .radar-sel').forEach(c => { c.checked = on; });
+    radarSelAtualiza();
+  }
+  function radarSelLimpar() { RADAR_SEL.clear(); document.querySelectorAll('#tbl-radar .radar-sel').forEach(c => { c.checked = false; }); radarSelAtualiza(); }
+  async function radarBulkStatus() {
+    const st = document.getElementById('radar-bulk-status').value;
+    const msg = document.getElementById('radar-bulk-status-msg');
+    if (!st) { msg.textContent = 'Escolha o novo status.'; return; }
+    const ids = [...RADAR_SEL];
+    if (!ids.length) return;
+    if (!confirm('Mudar o status de ' + ids.length + ' anúncio(s) para "' + st + '"?')) return;
+    try {
+      for (let i = 0; i < ids.length; i += 40) {
+        msg.textContent = 'Salvando ' + Math.min(i + 40, ids.length) + ' de ' + ids.length + '…';
+        const r = await apiGet('saveRadar', { rows: JSON.stringify(ids.slice(i, i + 40).map(id => ({ id, status: st }))) });
+        if (!(r && r.ok)) { msg.textContent = 'Erro: ' + ((r && r.error) || 'sem resposta') + '. Confira a lista antes de repetir.'; await loadRadar(); return; }
+      }
+      RADAR_SEL.clear(); document.getElementById('radar-bulk-status').value = ''; msg.textContent = '';
+    } catch (err) { msg.textContent = 'Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message; }
+    await loadRadar();
+  }
+  async function radarBulkRemove() {
+    const ids = [...RADAR_SEL];
+    const msg = document.getElementById('radar-bulk-status-msg');
+    if (!ids.length) return;
+    if (!confirm('Remover ' + ids.length + ' anúncio(s) do radar? Isso apaga as linhas e não dá para desfazer. Se só quer tirar da fila, use o status "descartado".')) return;
+    try {
+      for (let i = 0; i < ids.length; i += 40) {
+        msg.textContent = 'Removendo ' + Math.min(i + 40, ids.length) + ' de ' + ids.length + '…';
+        const r = await apiGet('deleteRadar', { id: ids.slice(i, i + 40).join(',') });
+        if (!(r && r.ok)) { msg.textContent = 'Erro: ' + ((r && r.error) || 'sem resposta') + '. Confira a lista antes de repetir.'; await loadRadar(); return; }
+      }
+      RADAR_SEL.clear(); msg.textContent = '';
+    } catch (err) { msg.textContent = 'Servidor demorou a responder. Confira a lista antes de repetir: ' + err.message; }
+    await loadRadar();
   }
   ['radar-search'].forEach(id => document.getElementById(id).addEventListener('input', renderRadar));
   ['radar-f-tipo','radar-f-cidade','radar-f-status'].forEach(id => document.getElementById(id).addEventListener('change', renderRadar));
